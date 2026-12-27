@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { UnsupportedBrowserNotice } from "../browser-support/UnsupportedBrowserNotice";
 import { MidiImportError } from "../midi/read-musical-work";
+import { PlaybackControls } from "../playback/PlaybackControls";
 import { formatPlaybackTime } from "../shared/format-playback-time";
 import { PianoRollPreview } from "../video/PianoRollPreview";
 import { ImportMidiButton } from "./ImportMidiButton";
@@ -39,7 +40,13 @@ export function App() {
       )}
       <main className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {importedWork ? (
-          <PianoRollPreview work={importedWork.work} getPositionSeconds={() => 0} />
+          <>
+            <PianoRollPreview
+              work={importedWork.work}
+              getPositionSeconds={() => importedWork.clock.getPositionSeconds()}
+            />
+            <PlaybackControls clock={importedWork.clock} />
+          </>
         ) : (
           <p className="m-auto text-content-muted">Import a MIDI file, or drop it here.</p>
         )}
