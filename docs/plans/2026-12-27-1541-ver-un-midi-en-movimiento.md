@@ -33,6 +33,7 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 1.
 - **Interfaz oscura, un solo tema.** («Oscura»)
 - **Playwright en ventana visible durante la implementación.** Los fps se miden en Chrome de Windows, porque dentro de WSL el dibujo puede no aprovechar la tarjeta gráfica. (Petición del usuario)
 - **Ícono de pestaña vacío, por ahora.** `index.html` declara `data:,` para que Chrome no pida `/favicon.ico` ni muestre un 404 en la consola. El ícono real se diseñará más adelante. (2026-12-27, while implementing step 3)
+- **Tras editar el tema del video en desarrollo hay que recargar la página.** El fondo se fija al crear el lienzo, y Vite lo conserva al actualizar el código. Rehacerlo cuando cambie el tema queda para cuando cada proyecto tenga el suyo. (2026-12-27, while implementing the closing Verification)
 - **Detalles aceptados con el acuerdo:** 4 segundos visibles por delante; al final se detiene y play vuelve a empezar; importar reemplaza la obra y parte en pausa; un archivo malo muestra un error y conserva la obra abierta; el aviso de navegador se puede cerrar; se muestran nombre, cantidad de pistas con notas y duración; `npm`, Vitest y un recorrido corto en Playwright.
 
 ## Approach
@@ -2895,7 +2896,7 @@ console.log(`Created ${OUTPUT_FILE}`);
    - **Needs:** el servidor de desarrollo y el MIDI de `e2e/playback.spec.ts`.
    - **Consequences:** modifica temporalmente `src/styles/interface-theme.css` y `src/video/video-theme.ts`.
    - **Undo:** devolver a mano los dos valores y confirmar con `git diff` que no queda ningún cambio.
-   - **Steps:** 1. Importar el archivo. 2. Cambiar `--color-accent` a `#7dffb0`. Expected: el botón «Import MIDI» y la barra pasan a verde. 3. Cambiar `backgroundColor` a `#301020` y volver a importar. Expected: el fondo de la preview cambia y la interfaz no.
+   - **Steps:** 1. Importar el archivo. 2. Cambiar `--color-accent` a `#7dffb0`. Expected: el botón «Import MIDI» y la barra pasan a verde. 3. Cambiar `backgroundColor` a `#301020`, recargar la página y volver a importar. Expected: el fondo de la preview cambia y la interfaz no.
    - **Look yourself at:** que no quede ningún elemento con el color anterior.
 5. `manual` — un MIDI con cambios de tempo. 1. Importar una obra propia que los tenga. 2. Comparar en el DAW el tiempo de un momento reconocible posterior a un cambio. Expected: coincide con el de la app, con menos de un segundo de diferencia. Requiere el DAW.
 6. `manual` — fluidez anotada: `docs/performance.md` tiene una fila para la obra generada y otra para la propia, ambas con 95 % o más a tiempo. Se mide en el equipo del usuario.
