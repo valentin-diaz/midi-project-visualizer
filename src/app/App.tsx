@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { UnsupportedBrowserNotice } from "../browser-support/UnsupportedBrowserNotice";
 import { MidiImportError } from "../midi/read-musical-work";
 import { formatPlaybackTime } from "../shared/format-playback-time";
 import { ImportMidiButton } from "./ImportMidiButton";
@@ -29,6 +30,7 @@ export function App() {
         <ImportMidiButton onFileSelected={handleMidiFile} />
         {importedWork && <WorkSummary importedWork={importedWork} />}
       </header>
+      <UnsupportedBrowserNotice />
       {importErrorMessage && (
         <p role="alert" className="bg-danger-surface px-4 py-2 text-danger-content">
           {importErrorMessage}
