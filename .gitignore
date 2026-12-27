@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.verify/
+test-results/
+playwright-report/
+
+# Music used for local tests is never published.
+*.mid
+*.midi

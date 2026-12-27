@@ -1,0 +1,39 @@
+# MIDI Project Visualizer
+
+A web app that turns a multitrack MIDI file into a customizable piano roll video.
+It is static: no server, no accounts, and no file leaves the user's computer.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the app at http://localhost:5173 |
+| `npm run check` | Types, linter and unit tests. Run it before every commit |
+| `npm run format` | Fixes formatting, import order and safe lint problems |
+| `npm run build` | Checks types and builds the static site into `dist/` |
+
+## Where things live
+
+| Folder | Responsibility |
+|---|---|
+| `src/app/` | The screen, and how the other modules connect |
+| `src/midi/` | Turns MIDI bytes into a `MusicalWork`. In the app, only this folder imports `midi-file` |
+| `src/video/` | What the video looks like. Only `piano-roll-renderer.ts` imports `pixi.js` |
+| `src/playback/` | The current position, and its controls |
+| `src/shared/` | Small helpers used by several modules |
+| `test-support/` | Code used only by tests |
+| `docs/` | Roadmap and plans, in Spanish |
+
+## Conventions
+
+- **Styles stay out of the logic.** Interface colors live only in
+  `src/styles/interface-theme.css`. The video's colors and sizes live only in
+  `src/video/video-theme.ts`. Don't write colors anywhere else.
+- **Every video frame depends only on the work, the theme and the time.** Never
+  keep state between frames: seeking and exporting rely on it.
+- The interface, the code and its comments are in English.
+- Names are descriptive. Don't abbreviate.
+- Unit tests live next to the code as `*.test.ts`.
+- Don't rename the Worker: its name is part of the public address, and work saved
+  in the browser is tied to that address.
+- Never commit MIDI files. Tests build their own.
