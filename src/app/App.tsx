@@ -2,6 +2,7 @@ import { useState } from "react";
 import { UnsupportedBrowserNotice } from "../browser-support/UnsupportedBrowserNotice";
 import { MidiImportError } from "../midi/read-musical-work";
 import { formatPlaybackTime } from "../shared/format-playback-time";
+import { PianoRollPreview } from "../video/PianoRollPreview";
 import { ImportMidiButton } from "./ImportMidiButton";
 import { type ImportedWork, importMidiFile } from "./import-midi-file";
 import { useMidiFileDrop } from "./use-midi-file-drop";
@@ -37,7 +38,9 @@ export function App() {
         </p>
       )}
       <main className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-        {!importedWork && (
+        {importedWork ? (
+          <PianoRollPreview work={importedWork.work} getPositionSeconds={() => 0} />
+        ) : (
           <p className="m-auto text-content-muted">Import a MIDI file, or drop it here.</p>
         )}
       </main>
