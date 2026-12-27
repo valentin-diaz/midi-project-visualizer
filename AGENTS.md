@@ -40,3 +40,9 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 - Don't rename the Worker: its name is part of the public address, and work saved
   in the browser is tied to that address.
 - Never commit MIDI files. Tests build their own.
+
+## Publishing
+
+Cloudflare builds and publishes every push to `main`, following `wrangler.jsonc`.
+The build fails on type errors but doesn't run the tests: run `npm run check` and
+`npm run test:e2e` before merging.

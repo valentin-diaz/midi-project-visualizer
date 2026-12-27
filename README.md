@@ -3,6 +3,8 @@
 A web app that turns a multitrack MIDI file into a piano roll video. Everything
 runs in the browser: your files never leave your computer.
 
+**Use it at https://midi-project-visualizer.valentin-diaz.workers.dev**
+
 It targets desktop Chrome and Edge.
 
 ## Development
