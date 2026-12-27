@@ -9,6 +9,7 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 |---|---|
 | `npm run dev` | Starts the app at http://localhost:5173 |
 | `npm run check` | Types, linter and unit tests. Run it before every commit |
+| `npm run test:e2e` | Browser journeys. Needs `npx playwright install chromium` once. Add `-- --headed` to watch |
 | `npm run format` | Fixes formatting, import order and safe lint problems |
 | `npm run build` | Checks types and builds the static site into `dist/` |
 
@@ -33,7 +34,7 @@ It is static: no server, no accounts, and no file leaves the user's computer.
   keep state between frames: seeking and exporting rely on it.
 - The interface, the code and its comments are in English.
 - Names are descriptive. Don't abbreviate.
-- Unit tests live next to the code as `*.test.ts`.
+- Unit tests live next to the code as `*.test.ts`; browser journeys, in `e2e/*.spec.ts`.
 - Don't rename the Worker: its name is part of the public address, and work saved
   in the browser is tied to that address.
 - Never commit MIDI files. Tests build their own.

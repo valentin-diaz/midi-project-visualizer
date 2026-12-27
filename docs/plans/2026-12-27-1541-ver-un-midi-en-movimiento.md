@@ -32,6 +32,7 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 1.
 - **Botón, barra y teclado:** Espacio, flechas (5 segundos) e Inicio. («Botones, barra y teclado»)
 - **Interfaz oscura, un solo tema.** («Oscura»)
 - **Playwright en ventana visible durante la implementación.** Los fps se miden en Chrome de Windows, porque dentro de WSL el dibujo puede no aprovechar la tarjeta gráfica. (Petición del usuario)
+- **Ícono de pestaña vacío, por ahora.** `index.html` declara `data:,` para que Chrome no pida `/favicon.ico` ni muestre un 404 en la consola. El ícono real se diseñará más adelante. (2026-12-27, while implementing step 3)
 - **Detalles aceptados con el acuerdo:** 4 segundos visibles por delante; al final se detiene y play vuelve a empezar; importar reemplaza la obra y parte en pausa; un archivo malo muestra un error y conserva la obra abierta; el aviso de navegador se puede cerrar; se muestran nombre, cantidad de pistas con notas y duración; `npm`, Vitest y un recorrido corto en Playwright.
 
 ## Approach
@@ -228,6 +229,7 @@ export default defineConfig({
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Turn a multitrack MIDI file into a piano roll video." />
+    <link rel="icon" href="data:," />
     <title>MIDI Project Visualizer</title>
   </head>
   <body>
