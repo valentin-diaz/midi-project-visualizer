@@ -12,6 +12,7 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 | `npm run test:e2e` | Browser journeys. Needs `npx playwright install chromium` once. Add `-- --headed` to watch |
 | `npm run format` | Fixes formatting, import order and safe lint problems |
 | `npm run build` | Checks types and builds the static site into `dist/` |
+| `npm run generate:stress-midi` | Creates `stress-test.mid`, to measure smoothness as `docs/performance.md` explains |
 
 ## Where things live
 
@@ -21,6 +22,7 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 | `src/midi/` | Turns MIDI bytes into a `MusicalWork`. In the app, only this folder imports `midi-file` |
 | `src/video/` | What the video looks like. Only `piano-roll-renderer.ts` imports `pixi.js` |
 | `src/playback/` | The current position, and its controls |
+| `src/frame-timing/` | The smoothness meter, shown with `?stats` in the address |
 | `src/shared/` | Small helpers used by several modules |
 | `test-support/` | Code used only by tests |
 | `docs/` | Roadmap and plans, in Spanish |

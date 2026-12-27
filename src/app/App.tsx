@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { UnsupportedBrowserNotice } from "../browser-support/UnsupportedBrowserNotice";
+import { FrameTimingOverlay, isFrameTimingRequested } from "../frame-timing/FrameTimingOverlay";
 import { MidiImportError } from "../midi/read-musical-work";
 import { PlaybackControls } from "../playback/PlaybackControls";
 import { formatPlaybackTime } from "../shared/format-playback-time";
@@ -46,6 +47,7 @@ export function App() {
               getPositionSeconds={() => importedWork.clock.getPositionSeconds()}
             />
             <PlaybackControls clock={importedWork.clock} />
+            {isFrameTimingRequested() && <FrameTimingOverlay clock={importedWork.clock} />}
           </>
         ) : (
           <p className="m-auto text-content-muted">Import a MIDI file, or drop it here.</p>

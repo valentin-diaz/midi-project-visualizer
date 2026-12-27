@@ -15,6 +15,7 @@
     "format": "biome check --write",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "generate:stress-midi": "node scripts/generate-stress-test-midi.ts",
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
