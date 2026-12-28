@@ -23,7 +23,9 @@ Lista para integrar: no hay bloqueantes y el código hace lo que pide el plan. E
 | Verification 3 — colores en un solo lugar | pass | solo los dos temas y `track-colors.ts` |
 | Verification 4 — cambiar cada tema | pass | T16 |
 | Verification 6 — fluidez anotada | pass | `docs/performance.md` tiene ambas filas, con 100 %. Son mediciones del usuario; no se repitieron |
-| Paso 4 Verify 3, paso 9 Verify 3 y 4, Verification 5 y 7 | not run | manuales |
+| Paso 4 Verify 3 — navegadores reales | pass, sin Firefox | confirmado por el usuario (T21) |
+| Verification 5 — tempo frente al DAW | pass | confirmado por el usuario (T22) |
+| Paso 9 Verify 3 y 4, Verification 7 | not run | dependen de integrar en `main` |
 
 ### Test cases
 
@@ -51,7 +53,9 @@ Capturas en `.verify/evidence/review/` (carpeta local, ignorada por git).
 | T18 — Archivo ilegible | pass | |
 | T19 — Arrastrar algo que no es un archivo | pass | |
 | T20 — No se puede dibujar | pass | |
-| T21, T22, T23 | manual | navegadores de Windows, DAW y producción |
+| T21 — Navegadores reales | pass, sin Firefox | Chrome y Edge, confirmados por el usuario. No tiene Firefox instalado |
+| T22 — Comparar con el DAW | pass | confirmado por el usuario |
+| T23 — App publicada | manual, pendiente | la dirección responde 404 hasta integrar en `main` |
 
 ## Plan against implementation
 
@@ -60,7 +64,7 @@ Capturas en `.verify/evidence/review/` (carpeta local, ignorada por git).
 | 1 — Proyecto y convenciones | `4163e19` | done | |
 | 2 — MIDI a segundos | `481bc9d` | done | |
 | 3 — Importar | `699d9ff`, `c0a540c` | done | `c0a540c` agrega el aviso de archivo incompleto, decisión anotada en el plan, y corrige el botón |
-| 4 — Aviso de navegador | `7120b2f` | done | falta comprobarlo en navegadores reales (T21) |
+| 4 — Aviso de navegador | `7120b2f` | done | comprobado en Chrome y Edge reales; en Firefox, solo simulado |
 | 5 — Notas visibles | `bb1fbec` | done | |
 | 6 — Dibujo | `002b89d` | done | la incertidumbre de `StrictMode` se resolvió bien: un solo `canvas`, sin errores |
 | 7 — Reproducción | `ad0ac8f` | done | la incertidumbre de `keydown` y Espacio se resolvió bien |
@@ -77,7 +81,7 @@ Capturas en `.verify/evidence/review/` (carpeta local, ignorada por git).
 
 - [src/playback/playback-clock.ts:47](../../src/playback/playback-clock.ts#L47) — Arrastrar la barra hasta el final y volver, sin soltar, detiene la reproducción. Al tocar el final, `isPlaying()` pasa a ser falso y el siguiente `seekTo` lo toma como pausa. Comprobado: al volver al 50 % queda en 0:10 con el botón «Play». Se puede defender como «llegó al final y se detuvo», pero sorprende al buscar un punto.
 - [src/video/PianoRollPreview.tsx:78](../../src/video/PianoRollPreview.tsx#L78) — La preview redibuja en cada cuadro aunque esté en pausa y nada cambie: 40 llamadas de dibujo en 1 segundo de pausa, en una máquina cargada. En una pantalla de 165 Hz es trabajo constante de la tarjeta gráfica con la pestaña abierta. Evitarlo exige recordar el último instante, obra y tamaño dibujados; puede esperar.
-- [src/midi/read-musical-work.ts:44](../../src/midi/read-musical-work.ts#L44) — Un bloque desconocido entre la cabecera y las pistas hace que la app rechace el archivo como «not a valid MIDI file». El estándar pide ignorar esos bloques, pero `midi-file` lanza un error. No sé con qué frecuencia aparecen en archivos de un DAW; T22 daría un primer dato.
+- [src/midi/read-musical-work.ts:44](../../src/midi/read-musical-work.ts#L44) — Un bloque desconocido entre la cabecera y las pistas hace que la app rechace el archivo como «not a valid MIDI file». El estándar pide ignorar esos bloques, pero `midi-file` lanza un error. No sé con qué frecuencia aparecen en archivos de un DAW; la obra del usuario (T22) se importó bien.
 
 - [src/midi/read-musical-work.ts:46](../../src/midi/read-musical-work.ts#L46) — Si el corte cae justo antes del largo de un evento de tempo, compás o tonalidad, `midi-file` lanza un error y el archivo se rechaza como inválido, en lugar de importarse incompleto. Es un solo byte posible por evento, y el mensaje es claro. Encontrado al corregir el «NaN:NaN».
 
@@ -93,7 +97,8 @@ Capturas en `.verify/evidence/review/` (carpeta local, ignorada por git).
 
 ## Not run
 
-- T21, T22 y T23: manuales. T23 solo es posible después de integrar.
+- T21 en Firefox: el usuario no lo tiene instalado.
+- T23: solo es posible después de integrar.
 - Medición de fluidez: es del equipo del usuario y ningún commit posterior cambia el dibujo.
 
 ## Fixes applied
@@ -127,7 +132,8 @@ First working version of the app: import a multitrack MIDI file in the browser a
 - `npm run check` (55 unit tests), `npm run build` and `npm run test:e2e` (11 journeys) pass.
 - A clean clone installs, builds and passes `wrangler deploy --dry-run`.
 - 18 more browser and command checks pass, including the compiled build, high-density screens, SMPTE timing and a 100-track file. Dragging the seek bar during playback failed once and then passed 39 times; the cause is unknown.
-- Pending: real Chrome, Edge and Firefox on Windows; comparing tempo changes with a DAW; and the published app, which can only be checked after merging.
+- Checked by hand: no browser warning in real Chrome and Edge on Windows, and a work with tempo changes matches the DAW.
+- Pending: the warning in a real Firefox (only simulated so far), and the published app, which can only be checked after merging.
 
 ## Before merging
 
