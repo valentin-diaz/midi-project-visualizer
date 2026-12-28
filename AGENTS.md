@@ -9,7 +9,7 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 |---|---|
 | `npm run dev` | Starts the app at http://localhost:5173 |
 | `npm run check` | Types, linter and unit tests. Run it before every commit |
-| `npm run test:e2e` | Browser journeys. Needs `npx playwright install chromium` once. Add `-- --headed` to watch |
+| `npm run test:e2e` | Browser journeys. Needs `npx playwright install chromium chrome` once: only real Chrome can encode video. Add `-- --headed` to watch |
 | `npm run format` | Fixes formatting, import order and safe lint problems |
 | `npm run build` | Checks types and builds the static site into `dist/` |
 | `npm run generate:stress-midi` | Creates `stress-test.mid`, to measure smoothness as `docs/performance.md` explains |
@@ -21,6 +21,7 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 | `src/app/` | The screen, and how the other modules connect |
 | `src/midi/` | Turns MIDI bytes into a `MusicalWork`. In the app, only this folder imports `midi-file` |
 | `src/video/` | What the video looks like. Only `piano-roll-renderer.ts` imports `pixi.js` |
+| `src/export/` | Turns a work into an MP4 file, in a worker. Only this folder imports `mediabunny` |
 | `src/playback/` | The current position, and its controls |
 | `src/frame-timing/` | The smoothness meter, shown with `?stats` in the address |
 | `src/shared/` | Small helpers used by several modules |

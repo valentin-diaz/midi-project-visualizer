@@ -1232,8 +1232,9 @@ test("exports the whole work, and it looks like the preview", async ({ page }) =
   const halfFrameSeconds = 0.5 / 60;
   const sameInstant = await measureDifferenceFromVideo(page, previewImage, 5 + halfFrameSeconds);
   const otherInstant = await measureDifferenceFromVideo(page, previewImage, 2.5);
-  expect(sameInstant).toBeLessThan(4);
-  expect(sameInstant).toBeLessThan(otherInstant / 4);
+  // Measured: 1.3 and 3.2. Most of the 1.3 is the background, one level off after encoding.
+  expect(sameInstant).toBeLessThan(2);
+  expect(sameInstant).toBeLessThan(otherInstant / 2);
 });
 
 test("leaves no file when canceled", async ({ page }) => {
@@ -1361,7 +1362,7 @@ test("explains that the browser can't export video", async ({ page }) => {
 
 La prueba de imagen compara el mismo instante **y** otro distinto. Con solo un límite fijo, dos imágenes casi negras se parecerían siempre y la prueba pasaría aunque el video fuera incorrecto.
 
-**Known uncertainty.** Los límites `4` y «cuatro veces menos» son estimaciones: la compresión y el cambio de tamaño agregan diferencias pequeñas. Si la prueba falla, hay que mirar ambas imágenes antes de tocar los números. Si se ven iguales, se ajusta el límite al valor medido con algo de margen; si los colores difieren a simple vista, es un error real.
+**Límites medidos (2026-12-28, al implementar el paso 5).** Los límites eran una estimación: `4` y «cuatro veces menos». En Chrome 159 de Linux, el mismo instante difiere 1,27 y el otro, 3,21. Las dos imágenes se ven iguales: casi todo el 1,27 es el fondo, que cambia 1 nivel de 255 al convertir el color. Por eso los límites son `2` y «la mitad». Si la prueba falla más adelante, hay que mirar ambas imágenes antes de tocar los números.
 
 **Verify:**
 1. `auto (command)` — `npm run check` → sin errores.
