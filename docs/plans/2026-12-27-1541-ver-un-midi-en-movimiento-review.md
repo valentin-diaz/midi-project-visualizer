@@ -6,7 +6,7 @@
 
 ## Verdict
 
-Lista para integrar: no hay bloqueantes y el código hace lo que pide el plan. El defecto principal que encontró la revisión, ciertos MIDI cortados con duración «NaN:NaN», ya está corregido (ver «Fixes applied»).
+Integrada en `main` el 2026-12-27 (pull request #1) y publicada. No hubo bloqueantes y el código hace lo que pide el plan. El defecto principal que encontró la revisión, ciertos MIDI cortados con duración «NaN:NaN», ya está corregido (ver «Fixes applied»).
 
 ## Checks
 
@@ -25,7 +25,7 @@ Lista para integrar: no hay bloqueantes y el código hace lo que pide el plan. E
 | Verification 6 — fluidez anotada | pass | `docs/performance.md` tiene ambas filas, con 100 %. Son mediciones del usuario; no se repitieron |
 | Paso 4 Verify 3 — navegadores reales | pass, sin Firefox | confirmado por el usuario (T21) |
 | Verification 5 — tempo frente al DAW | pass | confirmado por el usuario (T22) |
-| Paso 9 Verify 3 y 4, Verification 7 | not run | dependen de integrar en `main` |
+| Paso 9 Verify 3 y 4, Verification 7 — app publicada | pass | confirmado por el usuario (T23), después de integrar |
 
 ### Test cases
 
@@ -55,7 +55,7 @@ Capturas en `.verify/evidence/review/` (carpeta local, ignorada por git).
 | T20 — No se puede dibujar | pass | |
 | T21 — Navegadores reales | pass, sin Firefox | Chrome y Edge, confirmados por el usuario. No tiene Firefox instalado |
 | T22 — Comparar con el DAW | pass | confirmado por el usuario |
-| T23 — App publicada | manual, pendiente | la dirección responde 404 hasta integrar en `main` |
+| T23 — App publicada | pass | confirmado por el usuario; la dirección responde 200 con los mismos archivos que el build local |
 
 ## Plan against implementation
 
@@ -69,7 +69,7 @@ Capturas en `.verify/evidence/review/` (carpeta local, ignorada por git).
 | 6 — Dibujo | `002b89d` | done | la incertidumbre de `StrictMode` se resolvió bien: un solo `canvas`, sin errores |
 | 7 — Reproducción | `ad0ac8f` | done | la incertidumbre de `keydown` y Espacio se resolvió bien |
 | 8 — Medición | `68a6f14` | done | |
-| 9 — Publicación | `3fc3dfa` | partial | configuración lista; publicar depende de integrar en `main` (T23) |
+| 9 — Publicación | `3fc3dfa` | done | publicada después de integrar (T23) |
 
 ## Findings
 
@@ -98,7 +98,6 @@ Capturas en `.verify/evidence/review/` (carpeta local, ignorada por git).
 ## Not run
 
 - T21 en Firefox: el usuario no lo tiene instalado.
-- T23: solo es posible después de integrar.
 - Medición de fluidez: es del equipo del usuario y ningún commit posterior cambia el dibujo.
 
 ## Fixes applied
