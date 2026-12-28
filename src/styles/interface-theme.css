@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/*
+ * The only place that defines interface colors. Names say what a color is for,
+ * not what it looks like. The exported video has its own theme in
+ * src/video/video-theme.ts.
+ */
+@theme {
+  /* Removes Tailwind's default palette, so components can only use the names below. */
+  --color-*: initial;
+
+  --color-surface: #14161b;
+  --color-surface-raised: #1e2128;
+  --color-outline: #343944;
+  --color-content: #eceef2;
+  --color-content-muted: #a3a9b6;
+  --color-accent: #7cb7ff;
+  --color-accent-content: #0b1420;
+  --color-warning-surface: #3b2f12;
+  --color-warning-content: #ffdc8a;
+  --color-danger-surface: #431d21;
+  --color-danger-content: #ffc2c5;
+}
+
+:root {
+  color-scheme: dark;
+}

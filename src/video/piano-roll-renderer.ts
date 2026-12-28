@@ -1,0 +1,95 @@
+import { autoDetectRenderer, Color, Container, Sprite, Texture } from "pixi.js";
+import type { MusicalWork } from "../midi/musical-work";
+import {
+  computeVisibleNoteRectangles,
+  createNoteTimeline,
+  type NoteTimeline,
+} from "./piano-roll-layout";
+import { createTrackColor } from "./track-colors";
+import type { VideoTheme } from "./video-theme";
+
+/** Everything a frame needs besides the time. Prepared once per work. */
+export interface PianoRollScene {
+  timeline: NoteTimeline;
+  /** One RGB number per track, so frames don't parse color text. */
+  trackColors: number[];
+}
+
+export interface PianoRollRenderer {
+  renderFrame: (scene: PianoRollScene, timeSeconds: number) => void;
+  /** Sets the size of the drawing, in real pixels. */
+  resize: (widthInPixels: number, heightInPixels: number) => void;
+  destroy: () => void;
+}
+
+export function createPianoRollScene(work: MusicalWork, theme: VideoTheme): PianoRollScene {
+  return {
+    timeline: createNoteTimeline(work),
+    trackColors: work.tracks.map((_, trackIndex) =>
+      new Color(createTrackColor(trackIndex, theme.trackColors)).toNumber(),
+    ),
+  };
+}
+
+export async function createPianoRollRenderer(
+  canvas: HTMLCanvasElement,
+  theme: VideoTheme,
+): Promise<PianoRollRenderer> {
+  const pixiRenderer = await autoDetectRenderer({
+    canvas,
+    width: theme.frame.width,
+    height: theme.frame.height,
+    background: theme.backgroundColor,
+    preference: "webgl",
+    antialias: true,
+  });
+
+  const stage = new Container();
+  const noteLayer = new Container();
+  stage.addChild(noteLayer, createNowLine(theme));
+  const noteSprites: Sprite[] = [];
+
+  function getNoteSprite(spriteIndex: number): Sprite {
+    const existingSprite = noteSprites[spriteIndex];
+    if (existingSprite) {
+      return existingSprite;
+    }
+    const newSprite = new Sprite(Texture.WHITE);
+    noteSprites.push(newSprite);
+    noteLayer.addChild(newSprite);
+    return newSprite;
+  }
+
+  return {
+    renderFrame(scene, timeSeconds) {
+      const rectangles = computeVisibleNoteRectangles(scene.timeline, timeSeconds, theme);
+      for (const [spriteIndex, rectangle] of rectangles.entries()) {
+        const noteSprite = getNoteSprite(spriteIndex);
+        noteSprite.visible = true;
+        noteSprite.tint = scene.trackColors[rectangle.trackIndex];
+        noteSprite.position.set(rectangle.x, rectangle.y);
+        noteSprite.setSize(rectangle.width, rectangle.height);
+      }
+      for (const unusedSprite of noteSprites.slice(rectangles.length)) {
+        unusedSprite.visible = false;
+      }
+      pixiRenderer.render({ container: stage });
+    },
+    resize(widthInPixels, heightInPixels) {
+      pixiRenderer.resize(widthInPixels, heightInPixels);
+      stage.scale.set(widthInPixels / theme.frame.width, heightInPixels / theme.frame.height);
+    },
+    destroy() {
+      stage.destroy({ children: true });
+      pixiRenderer.destroy();
+    },
+  };
+}
+
+function createNowLine({ frame, nowLine }: VideoTheme): Sprite {
+  const nowLineSprite = new Sprite(Texture.WHITE);
+  nowLineSprite.tint = nowLine.color;
+  nowLineSprite.position.set(0, frame.height - nowLine.distanceFromBottom);
+  nowLineSprite.setSize(frame.width, nowLine.thickness);
+  return nowLineSprite;
+}
