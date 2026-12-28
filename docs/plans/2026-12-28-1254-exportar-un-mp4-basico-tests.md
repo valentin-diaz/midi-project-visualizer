@@ -1,7 +1,7 @@
 # Test plan: exportar un MP4 básico
 
 **Implementation plan:** `docs/plans/2026-12-28-1254-exportar-un-mp4-basico.md`
-**Scope:** exportar una obra como MP4, cancelar, fallar sin dejar restos y saber cuándo no se puede exportar. No repite lo que ya comprueban las pruebas unitarias ni los 17 recorridos de Playwright.
+**Scope:** exportar una obra como MP4, cancelar, fallar sin dejar restos y saber cuándo no se puede exportar. No repite lo que ya comprueban las pruebas unitarias ni los 18 recorridos de Playwright.
 
 ## Prerequisites
 
@@ -55,7 +55,7 @@ await page.route(/video-export-worker/, async (route) => {
 **Steps:**
 1. `npm run check`
 2. `npm run test:e2e`
-**Expected:** ambos terminan con código 0; el segundo informa `17 passed`.
+**Expected:** ambos terminan con código 0; el segundo informa `18 passed`.
 
 ### T2 — Compilar desde un clon limpio
 **Covers:** Verification 2; Verify 2 de los pasos 3 y 4
@@ -188,7 +188,7 @@ await page.route(/video-export-worker/, async (route) => {
 2. Leer la pantalla medio segundo después, con la elección aún pendiente.
 3. Esperar el final.
 **Expected:** tras 2 no hay ningún diálogo de error. Al final aparece «Video exported» una sola vez.
-**Nota:** al planificarlo, este caso falla: tras 2 aparece «Export failed · Something went wrong and no video was saved. Try again.», y luego la exportación empieza igual. T15 comprueba si también ocurre con la ventana real.
+**Nota:** al planificarlo fallaba, también con la ventana real de Chrome: tras 2 aparecía «Export failed». Se corrigió tras la revisión del 2026-12-28 y ahora lo cubre `e2e/export-video.spec.ts`.
 
 ## Breaking it
 

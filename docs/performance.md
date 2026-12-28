@@ -34,11 +34,11 @@ crece durante la exportación. La velocidad se anota, sin una meta.
 3. Presionar **Export video**, guardar y empezar a cronometrar.
 4. Anotar la memoria de la pestaña cerca del 10 % y del 90 %.
 5. Cerca del 50 %, cambiar a otra pestaña durante un minuto y volver: el
-   porcentaje debe haber avanzado.
+   porcentaje debe haber avanzado. Anotar si avanzó.
 6. Al terminar, abrir el video en un reproductor y anotar su duración y su peso.
 
 ## Resultados de la exportación
 
-| Fecha | Obra | Equipo | Tiempo | Memoria al 10 % y al 90 % | Duración y peso del video |
-|---|---|---|---|---|---|
-| 2026-12-28 | `stress-test.mid` (100 pistas, 10:00) | AMD Ryzen 7, RTX 5060 | Unos 6 min 30 s | 454 MB y 300 MB, con máximos de unos 500 MB | 10:00, 814 MB |
+| Fecha | Obra | Equipo | Tiempo | Memoria al 10 % y al 90 % | Avanza en segundo plano | Duración y peso del video |
+|---|---|---|---|---|---|---|
+| 2026-12-28 | `stress-test.mid` (100 pistas, 10:00) | AMD Ryzen 7, RTX 5060 | Unos 6 min 30 s | 454 MB y 300 MB, con máximos de unos 500 MB | Sí, al cambiar de ventana | 10:00, 814 MB |

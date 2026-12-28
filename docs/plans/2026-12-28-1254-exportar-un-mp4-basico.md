@@ -724,6 +724,7 @@ export function useVideoExport() {
   /** Null while there is nothing to show. */
   const [state, setState] = useState<VideoExportState | null>(null);
   const runningExportRef = useRef<RunningVideoExport | null>(null);
+  const hasStartedRef = useRef(false);
   const isExporting = state?.status === "exporting";
 
   useEffect(() => {
@@ -738,6 +739,11 @@ export function useVideoExport() {
   }, [isExporting]);
 
   async function start(work: MusicalWork, midiFileName: string) {
+    // The button stays clickable while "Save as" is open, for example on a double click.
+    if (hasStartedRef.current) {
+      return;
+    }
+    hasStartedRef.current = true;
     try {
       const outputFile = await chooseVideoFile(createVideoFileName(midiFileName));
       if (!outputFile) {
@@ -763,6 +769,7 @@ export function useVideoExport() {
       console.error(error);
       setState({ status: "failed", message: FAILURE_MESSAGE });
     } finally {
+      hasStartedRef.current = false;
       runningExportRef.current = null;
     }
   }
@@ -1022,6 +1029,8 @@ function describeState(state: VideoExportState): string {
 ```
 
 `usePlaybackShortcuts` escucha en la fase de **captura**: recibe la tecla antes que el botón enfocado y la detiene. Sin desactivarlo, Espacio sobre **Cancel** reproduciría la preview en lugar de cancelar.
+
+**Una sola exportación a la vez (2026-12-28, tras la revisión).** Mientras «Guardar como» está abierto todavía no hay un diálogo que tape la app, y el botón sigue activo. En un doble clic, Chrome rechaza la segunda ventana y la app mostraba «Export failed» sin que nada fallara. Por eso `start` ignora las llamadas hasta que termina la anterior. `e2e/export-video.spec.ts` lo comprueba.
 
 La disponibilidad se pregunta con los ajustes exactos, no con «¿existe WebCodecs?». Un navegador puede tener WebCodecs y no saber codificar H.264: es justo el caso del Chromium de Playwright.
 
@@ -1371,7 +1380,7 @@ La prueba de imagen compara el mismo instante **y** otro distinto. Con solo un l
    - **Needs:** Google Chrome instalado en WSL.
    - **Consequences:** crea `steady.mp4` en el almacenamiento privado de un perfil temporal. No toca los archivos del usuario ni sistemas externos.
    - **Undo:** not needed; el perfil se borra al terminar.
-   - **Steps:** 1. Ejecutar el comando. Expected: cinco recorridos aprobados.
+   - **Steps:** 1. Ejecutar el comando. Expected: seis recorridos aprobados (el sexto se agregó tras la revisión).
    - **Look yourself at:** que el diálogo se lea bien y la barra avance sin saltos raros.
 
 **Suggested commit name:** `test: cover the video export in real Chrome`
@@ -1406,13 +1415,13 @@ El requisito es que 10 minutos y 100 pistas se exporten sin agotar la memoria. E
 +3. Presionar **Export video**, guardar y empezar a cronometrar.
 +4. Anotar la memoria de la pestaña cerca del 10 % y del 90 %.
 +5. Cerca del 50 %, cambiar a otra pestaña durante un minuto y volver: el
-+   porcentaje debe haber avanzado.
++   porcentaje debe haber avanzado. Anotar si avanzó.
 +6. Al terminar, abrir el video en un reproductor y anotar su duración y su peso.
 +
 +## Resultados de la exportación
 +
-+| Fecha | Obra | Equipo | Tiempo | Memoria al 10 % y al 90 % | Duración y peso del video |
-+|---|---|---|---|---|---|
++| Fecha | Obra | Equipo | Tiempo | Memoria al 10 % y al 90 % | Avanza en segundo plano | Duración y peso del video |
++|---|---|---|---|---|---|---|
 ```
 
 **Verify:**
