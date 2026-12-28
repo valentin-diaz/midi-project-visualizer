@@ -132,6 +132,34 @@ describe("readMusicalWork", () => {
     expect(work.tracks[0].name).toBe("Violín");
   });
 
+  describe("with a file cut short", () => {
+    const completeFile = createMidiFileBytes([
+      [
+        createNoteOn(0, 60),
+        { type: "setTempo", deltaTime: 480, microsecondsPerBeat: 1_000_000, meta: true },
+        createNoteOff(480, 60),
+      ],
+    ]);
+
+    it.each([
+      { cutPart: "the value of a tempo change", byteCount: 32, expectedSeconds: 0.5 },
+      { cutPart: "the end of a note", byteCount: 37, expectedSeconds: 1.5 },
+    ])("keeps the time up to $cutPart", ({ byteCount, expectedSeconds }) => {
+      expect(readMusicalWork(completeFile.slice(0, byteCount))).toEqual({
+        tracks: [
+          { name: "", notes: [{ pitch: 60, startSeconds: 0, durationSeconds: expectedSeconds }] },
+        ],
+        durationSeconds: expectedSeconds,
+      });
+    });
+
+    it.each([24, 25])("ignores a note that starts in its last bytes, cut at %i", (byteCount) => {
+      expect(() => readMusicalWork(completeFile.slice(0, byteCount))).toThrow(
+        "This MIDI file has no notes.",
+      );
+    });
+  });
+
   it("explains that a file is not MIDI", () => {
     const readTextFile = () => readMusicalWork(new TextEncoder().encode("This is plain text."));
 

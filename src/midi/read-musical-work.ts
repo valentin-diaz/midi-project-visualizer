@@ -72,7 +72,8 @@ function readTempoChanges(events: readonly MidiEvent[]): TempoChange[] {
   let currentTick = 0;
   for (const event of events) {
     currentTick += event.deltaTime;
-    if (event.type === "setTempo") {
+    // In a file cut short, midi-file fills the values it could not read with NaN or undefined.
+    if (event.type === "setTempo" && !Number.isNaN(event.microsecondsPerBeat)) {
       tempoChanges.push({
         tick: currentTick,
         microsecondsPerQuarterNote: event.microsecondsPerBeat,
@@ -101,7 +102,7 @@ function readTrackContent(
     currentTick += event.deltaTime;
     if (event.type === "trackName") {
       name ??= decodeMidiText(event.text);
-    } else if (event.type === "noteOn") {
+    } else if (event.type === "noteOn" && event.velocity !== undefined) {
       const soundingNoteKey = `${event.channel}:${event.noteNumber}`;
       const startTicks = startTicksOfSoundingNotes.get(soundingNoteKey) ?? [];
       startTicks.push(currentTick);
