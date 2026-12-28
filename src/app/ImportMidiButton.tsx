@@ -20,7 +20,7 @@ export function ImportMidiButton({ onFileSelected }: ImportMidiButtonProps) {
     <>
       <button
         type="button"
-        className="cursor-pointer rounded bg-accent px-3 py-1.5 font-medium text-accent-content"
+        className="shrink-0 cursor-pointer rounded bg-accent px-3 py-1.5 font-medium text-accent-content"
         onClick={() => fileInputRef.current?.click()}
       >
         Import MIDI

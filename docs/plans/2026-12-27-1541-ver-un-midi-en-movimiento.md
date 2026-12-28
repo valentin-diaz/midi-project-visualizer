@@ -34,6 +34,7 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 1.
 - **Playwright en ventana visible durante la implementación.** Los fps se miden en Chrome de Windows, porque dentro de WSL el dibujo puede no aprovechar la tarjeta gráfica. (Petición del usuario)
 - **Ícono de pestaña vacío, por ahora.** `index.html` declara `data:,` para que Chrome no pida `/favicon.ico` ni muestre un 404 en la consola. El ícono real se diseñará más adelante. (2026-12-27, while implementing step 3)
 - **Tras editar el tema del video en desarrollo hay que recargar la página.** El fondo se fija al crear el lienzo, y Vite lo conserva al actualizar el código. Rehacerlo cuando cambie el tema queda para cuando cada proyecto tenga el suyo. (2026-12-27, while implementing the closing Verification)
+- **Un MIDI cortado se importa con lo que se pueda leer y muestra un aviso.** `midi-file` lo lee sin quejarse, y el usuario no sabría que faltan notas. (2026-12-27, while planning the tests)
 - **Detalles aceptados con el acuerdo:** 4 segundos visibles por delante; al final se detiene y play vuelve a empezar; importar reemplaza la obra y parte en pausa; un archivo malo muestra un error y conserva la obra abierta; el aviso de navegador se puede cerrar; se muestran nombre, cantidad de pistas con notas y duración; `npm`, Vitest y un recorrido corto en Playwright.
 
 ## Approach

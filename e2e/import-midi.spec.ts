@@ -51,3 +51,36 @@ test("imports a file dropped on the window", async ({ page }) => {
 
   await expect(page.getByText("dropped.mid · 2 tracks · 0:10")).toBeVisible();
 });
+
+test("imports an incomplete file with a warning, until a complete one replaces it", async ({
+  page,
+}) => {
+  const warning = page.getByText("This MIDI file is incomplete. Some notes may be missing.");
+  await page.goto("/");
+
+  await importFile(page, "cut-track.mid", VALID_MIDI_BYTES.slice(0, 45));
+  await expect(page.getByText("cut-track.mid · 1 track · 0:10")).toBeVisible();
+  await expect(warning).toBeVisible();
+
+  await importFile(page, "quartet.mid", VALID_MIDI_BYTES);
+  await expect(page.getByText("quartet.mid · 2 tracks · 0:10")).toBeVisible();
+  await expect(warning).toBeHidden();
+
+  await importFile(page, "cut-end.mid", VALID_MIDI_BYTES.slice(0, 71));
+  await expect(page.getByText("cut-end.mid · 2 tracks · 0:10")).toBeVisible();
+  await expect(warning).toBeVisible();
+});
+
+test("keeps the import button on one line next to a long file name", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.goto("/");
+  const importButton = page.getByRole("button", { name: "Import MIDI" });
+  const initialSize = await importButton.boundingBox();
+
+  const longFileName = `${"x".repeat(200)}.mid`;
+  await importFile(page, longFileName, VALID_MIDI_BYTES);
+
+  await expect(page.getByText(longFileName)).toBeVisible();
+  expect(await importButton.boundingBox()).toEqual(initialSize);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(900);
+});
