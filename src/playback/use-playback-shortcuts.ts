@@ -4,8 +4,12 @@ import { togglePlayback } from "./toggle-playback";
 
 const JUMP_SECONDS = 5;
 
-export function usePlaybackShortcuts(clock: PlaybackClock) {
+export function usePlaybackShortcuts(clock: PlaybackClock, isEnabled: boolean) {
   useEffect(() => {
+    if (!isEnabled) {
+      return;
+    }
+
     function runShortcut(event: KeyboardEvent): boolean {
       switch (event.key) {
         case " ":
@@ -39,5 +43,5 @@ export function usePlaybackShortcuts(clock: PlaybackClock) {
 
     window.addEventListener("keydown", handleKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
-  }, [clock]);
+  }, [clock, isEnabled]);
 }
