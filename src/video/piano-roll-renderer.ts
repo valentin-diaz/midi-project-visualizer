@@ -1,4 +1,12 @@
-import { autoDetectRenderer, Color, Container, Sprite, Texture } from "pixi.js";
+import {
+  autoDetectRenderer,
+  Color,
+  Container,
+  DOMAdapter,
+  Sprite,
+  Texture,
+  WebWorkerAdapter,
+} from "pixi.js";
 import type { MusicalWork } from "../midi/musical-work";
 import {
   computeVisibleNoteRectangles,
@@ -32,9 +40,13 @@ export function createPianoRollScene(work: MusicalWork, theme: VideoTheme): Pian
 }
 
 export async function createPianoRollRenderer(
-  canvas: HTMLCanvasElement,
+  canvas: HTMLCanvasElement | OffscreenCanvas,
   theme: VideoTheme,
 ): Promise<PianoRollRenderer> {
+  // A worker has no document, and PixiJS uses it by default to create auxiliary canvases.
+  if (typeof document === "undefined") {
+    DOMAdapter.set(WebWorkerAdapter);
+  }
   const pixiRenderer = await autoDetectRenderer({
     canvas,
     width: theme.frame.width,

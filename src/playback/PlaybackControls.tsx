@@ -8,7 +8,13 @@ import { usePlaybackShortcuts } from "./use-playback-shortcuts";
 
 const SEEK_STEP_SECONDS = 0.01;
 
-export function PlaybackControls({ clock }: { clock: PlaybackClock }) {
+interface PlaybackControlsProps {
+  clock: PlaybackClock;
+  /** Shortcuts listen to the whole window, so a dialog on top must turn them off. */
+  areShortcutsEnabled: boolean;
+}
+
+export function PlaybackControls({ clock, areShortcutsEnabled }: PlaybackControlsProps) {
   const [positionSeconds, setPositionSeconds] = useState(() => clock.getPositionSeconds());
   const [isPlaying, setIsPlaying] = useState(() => clock.isPlaying());
 
@@ -17,7 +23,7 @@ export function PlaybackControls({ clock }: { clock: PlaybackClock }) {
     setPositionSeconds(clock.getPositionSeconds());
     setIsPlaying(clock.isPlaying());
   });
-  usePlaybackShortcuts(clock);
+  usePlaybackShortcuts(clock, areShortcutsEnabled);
 
   const positionText = formatPlaybackTime(positionSeconds);
   const durationText = formatPlaybackTime(clock.durationSeconds);

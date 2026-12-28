@@ -1,0 +1,261 @@
+import { expect, type Page, test } from "@playwright/test";
+import {
+  createMidiFileBytes,
+  createNoteOff,
+  createNoteOn,
+  createTrackName,
+} from "../test-support/midi-file-builder";
+
+const TICKS_PER_SECOND = 960;
+const PREVIOUS_VIDEO_TEXT = "previous video";
+
+// Without a graphics card, drawing and encoding are slow.
+test.setTimeout(180_000);
+
+/** Two tracks with one note per second. */
+function createWorkBytes(durationSeconds: number): Uint8Array {
+  return createMidiFileBytes(
+    [72, 48].map((firstPitch) => [
+      createTrackName(`Track from ${firstPitch}`),
+      ...Array.from({ length: durationSeconds }, (_, noteIndex) => [
+        createNoteOn(0, firstPitch + (noteIndex % 5)),
+        createNoteOff(TICKS_PER_SECOND, firstPitch + (noteIndex % 5)),
+      ]).flat(),
+    ]),
+  );
+}
+
+async function openWork(page: Page, durationSeconds: number) {
+  // The system's "Save as" window can't be automated, so the video goes to the browser's storage.
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) => {
+        const storageFolder = await navigator.storage.getDirectory();
+        return storageFolder.getFileHandle(suggestedName, { create: true });
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByLabel("MIDI file").setInputFiles({
+    name: "steady.mid",
+    mimeType: "audio/midi",
+    buffer: Buffer.from(createWorkBytes(durationSeconds)),
+  });
+}
+
+async function startExport(page: Page) {
+  await page.getByRole("button", { name: "Export video" }).click();
+  await expect(page.getByRole("alertdialog", { name: "Exporting video" })).toBeVisible();
+}
+
+async function listStoredFiles(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const storageFolder = await navigator.storage.getDirectory();
+    const entries = storageFolder as unknown as { keys: () => AsyncIterable<string> };
+    const fileNames: string[] = [];
+    for await (const fileName of entries.keys()) {
+      fileNames.push(fileName);
+    }
+    return fileNames;
+  });
+}
+
+async function readVideoProperties(page: Page) {
+  return page.evaluate(async () => {
+    const storageFolder = await navigator.storage.getDirectory();
+    const file = await (await storageFolder.getFileHandle("steady.mp4")).getFile();
+    const video = document.createElement("video");
+    video.src = URL.createObjectURL(file);
+    await new Promise((resolve, reject) => {
+      video.onloadedmetadata = resolve;
+      video.onerror = reject;
+    });
+    return { width: video.videoWidth, height: video.videoHeight, duration: video.duration };
+  });
+}
+
+/** Average difference per color channel, from 0 to 255, between an image and a video frame. */
+async function measureDifferenceFromVideo(page: Page, imageBytes: Buffer, timeSeconds: number) {
+  return page.evaluate(
+    async ({ imageUrl, videoTimeSeconds }) => {
+      const width = 320;
+      const height = 180;
+
+      function readPixels(source: CanvasImageSource): Uint8ClampedArray {
+        const context = new OffscreenCanvas(width, height).getContext("2d");
+        if (!context) {
+          throw new Error("The browser could not create a canvas.");
+        }
+        context.drawImage(source, 0, 0, width, height);
+        return context.getImageData(0, 0, width, height).data;
+      }
+
+      const image = new Image();
+      image.src = imageUrl;
+      await image.decode();
+
+      const storageFolder = await navigator.storage.getDirectory();
+      const file = await (await storageFolder.getFileHandle("steady.mp4")).getFile();
+      const video = document.createElement("video");
+      video.src = URL.createObjectURL(file);
+      await new Promise((resolve, reject) => {
+        video.onseeked = resolve;
+        video.onerror = reject;
+        video.currentTime = videoTimeSeconds;
+      });
+
+      const imagePixels = readPixels(image);
+      const videoPixels = readPixels(video);
+      const totalDifference = imagePixels.reduce(
+        (total, value, index) => total + Math.abs(value - videoPixels[index]),
+        0,
+      );
+      return totalDifference / imagePixels.length;
+    },
+    {
+      imageUrl: `data:image/png;base64,${imageBytes.toString("base64")}`,
+      videoTimeSeconds: timeSeconds,
+    },
+  );
+}
+
+test("exports the whole work, and it looks like the preview", async ({ page }) => {
+  await openWork(page, 6);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("0:05 / 0:06")).toBeVisible();
+  // Gives the renderer time to draw the new position.
+  await page.waitForTimeout(500);
+  const previewImage = await page.getByRole("img", { name: "Piano roll preview" }).screenshot();
+
+  await startExport(page);
+  await expect(page.getByRole("alertdialog", { name: "Video exported" })).toBeVisible({
+    timeout: 150_000,
+  });
+  await expect(page.getByText("Saved as steady.mp4.")).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+
+  const properties = await readVideoProperties(page);
+  expect(properties).toMatchObject({ width: 1920, height: 1080 });
+  expect(properties.duration).toBeCloseTo(6, 1);
+
+  // Half a frame later, so that rounding can't select the previous frame.
+  const halfFrameSeconds = 0.5 / 60;
+  const sameInstant = await measureDifferenceFromVideo(page, previewImage, 5 + halfFrameSeconds);
+  const otherInstant = await measureDifferenceFromVideo(page, previewImage, 2.5);
+  // Measured: 1.3 and 3.2. Most of the 1.3 is the background, one level off after encoding.
+  expect(sameInstant).toBeLessThan(2);
+  expect(sameInstant).toBeLessThan(otherInstant / 2);
+});
+
+test("leaves no file when canceled", async ({ page }) => {
+  await openWork(page, 120);
+  await startExport(page);
+  await expect(page.getByText(/^[1-9]\d*% ·/)).toBeVisible({ timeout: 60_000 });
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  expect(await listStoredFiles(page)).toEqual([]);
+});
+
+test("keeps the previous video when its replacement is canceled", async ({ page }) => {
+  await openWork(page, 120);
+  await page.evaluate(async (text) => {
+    const storageFolder = await navigator.storage.getDirectory();
+    const fileHandle = await storageFolder.getFileHandle("steady.mp4", { create: true });
+    const fileStream = await fileHandle.createWritable();
+    await fileStream.write(text);
+    await fileStream.close();
+  }, PREVIOUS_VIDEO_TEXT);
+  await startExport(page);
+  await expect(page.getByText(/^[1-9]\d*% ·/)).toBeVisible({ timeout: 60_000 });
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  const keptText = await page.evaluate(async () => {
+    const storageFolder = await navigator.storage.getDirectory();
+    return (await (await storageFolder.getFileHandle("steady.mp4")).getFile()).text();
+  });
+  expect(keptText).toBe(PREVIOUS_VIDEO_TEXT);
+});
+
+test("blocks the app while exporting, and asks before leaving", async ({ page }) => {
+  await openWork(page, 120);
+  await startExport(page);
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowRight");
+  const dataTransfer = await page.evaluateHandle(
+    (bytes) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(bytes)], "dropped.mid"));
+      return transfer;
+    },
+    Array.from(createWorkBytes(3)),
+  );
+  await page.dispatchEvent("main", "drop", { dataTransfer });
+  // Gives an import or a jump the chance to happen, if it were not blocked.
+  await page.waitForTimeout(500);
+
+  await expect(page.getByRole("alertdialog", { name: "Exporting video" })).toBeVisible();
+  await expect(page.getByText("0:00 / 2:00")).toBeVisible();
+  await expect(page.getByText("steady.mid · 2 tracks · 2:00")).toBeVisible();
+
+  const leaveQuestion = page.waitForEvent("dialog");
+  await page.evaluate(() => {
+    setTimeout(() => window.location.reload(), 0);
+  });
+  const dialog = await leaveQuestion;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+});
+
+test("explains a failure and leaves no file", async ({ page }) => {
+  await page.route(/video-export-worker/, (route) => route.abort());
+  await openWork(page, 6);
+
+  await page.getByRole("button", { name: "Export video" }).click();
+
+  await expect(page.getByRole("alertdialog", { name: "Export failed" })).toBeVisible();
+  await expect(
+    page.getByText("Something went wrong and no video was saved. Try again."),
+  ).toBeVisible();
+  expect(await listStoredFiles(page)).toEqual([]);
+});
+
+test("ignores a second click while the file is being chosen", async ({ page }) => {
+  await openWork(page, 3);
+  await page.evaluate(() => {
+    let isChoosing = false;
+    Object.assign(window, {
+      choiceCount: 0,
+      // Like Chrome's, it takes a while and can't be opened twice.
+      showSaveFilePicker: async () => {
+        if (isChoosing) {
+          throw new DOMException("File picker already active.", "NotAllowedError");
+        }
+        isChoosing = true;
+        (window as unknown as { choiceCount: number }).choiceCount += 1;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        isChoosing = false;
+        throw new DOMException("The user closed the window.", "AbortError");
+      },
+    });
+  });
+  const exportButton = page.getByRole("button", { name: "Export video" });
+
+  await exportButton.dblclick();
+  // Longer than the choice, so that a wrong message from either click would be visible.
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+
+  // Closing the window must leave the button working.
+  await exportButton.click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { choiceCount: number }).choiceCount))
+    .toBe(2);
+});
