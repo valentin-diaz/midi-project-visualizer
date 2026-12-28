@@ -6,9 +6,9 @@
 
 ## Verdict
 
-Lista para integrar. El único bloqueante, un falso «Export failed» al hacer doble clic en «Export video», ya está corregido (ver «Fixes applied»). El motor de exportación cumple el plan y resistió todos los fallos inyectados. Quedan pendientes las comprobaciones manuales en Windows (T15 a T17).
+Lista para integrar. El único bloqueante, un falso «Export failed» al hacer doble clic en «Export video», ya está corregido (ver «Fixes applied»). El motor de exportación cumple el plan y resistió todos los fallos inyectados. El usuario completó las comprobaciones manuales en Windows (T15 a T17) el 2026-12-28, sin problemas.
 
-Las tablas y los hallazgos siguientes describen la rama antes de las correcciones.
+Las tablas y los hallazgos siguientes describen la rama antes de las correcciones, salvo las comprobaciones manuales, que son posteriores.
 
 ## Checks
 
@@ -20,10 +20,10 @@ Las tablas y los hallazgos siguientes describen la rama antes de las correccione
 | Merges cleanly into `origin/main` | yes | `git merge-tree` sin conflictos; `main` no tiene commits nuevos |
 | Secretos, binarios, MIDI y lockfile | pass | ninguno en el rango; el lockfile solo suma `mediabunny`, sus tipos y marcas `peer` |
 | Paso 5 Verify 3 — recorridos con ventana visible | pass | `--project=chrome --headed` → `5 passed` |
-| Paso 4 Verify 4 — recorrido manual en Windows | not run | pendiente del usuario (T15, T16) |
+| Paso 4 Verify 4 — recorrido manual en Windows | pass | confirmado por el usuario (T15, T16) |
 | Paso 6 Verify 1 y Verification 5 — obra grande | pass, según el usuario | fila en `docs/performance.md`: 10:00, 814 MB, memoria de 454 a 300 MB. No se repitió. El usuario confirmó después que sigue avanzando al cambiar de ventana |
-| Paso 6 Verify 2 — comparar tres instantes | not run | pendiente del usuario (T15) |
-| Verification 4 — versión compilada y reproductor común | parcial | la versión compilada exporta (T3); falta el reproductor de Windows (T15) |
+| Paso 6 Verify 2 — comparar tres instantes | pass | confirmado por el usuario (T15) |
+| Verification 4 — versión compilada y reproductor común | pass | T3, y el reproductor de Windows confirmado por el usuario (T15) |
 
 ### Test cases
 
@@ -45,9 +45,9 @@ Capturas en `.verify/evidence/export-review/` (carpeta local, ignorada por git).
 | T12 — Doble clic | **fail** | «Export failed» a los 0,5 s, con la elección pendiente; `T12-before-fix.png`. Reproducido con la ventana real de Chrome 159 |
 | T13 — Disco lleno | pass | mensaje correcto; el video anterior se conserva |
 | T14 — Perder la tarjeta gráfica | pass | «Export failed», sin archivos |
-| T15 — Obra propia en Windows | manual | pendiente |
-| T16 — Archivos reales | manual | pendiente |
-| T17 — Edge y Firefox | manual | pendiente |
+| T15 — Obra propia en Windows | pass | confirmado por el usuario, incluido el avance con la pestaña oculta |
+| T16 — Archivos reales | pass | confirmado por el usuario |
+| T17 — Edge y Firefox | pass | confirmado por el usuario; no indicó si probó Firefox, que es opcional en el caso |
 | T18 — Librerías y colores aislados | pass | solo los archivos esperados |
 
 ## Plan against implementation
@@ -56,10 +56,10 @@ Capturas en `.verify/evidence/export-review/` (carpeta local, ignorada por git).
 |---|---|---|---|
 | 1 — Cuadros, tiempo restante y nombre | `9b44b71` | done | idéntico al plan |
 | 2 — Dibujo sin pantalla | `4ffcaa1` | done | PixiJS en un Worker funciona, también compilado |
-| 3 — Dibujar, codificar y escribir | `e2ba0a0` | done | solo cambia el formato. `remove()` funciona en el almacenamiento privado; falta un archivo real |
+| 3 — Dibujar, codificar y escribir | `e2ba0a0` | done | solo cambia el formato. `remove()` funciona en el almacenamiento privado; T16 lo confirma con un archivo real |
 | 4 — Exportar desde la pantalla | `32807dd` | done | con el defecto del doble clic, que viene del plan |
 | 5 — Probar en Chrome real | `c326d1f` | done | límites de imagen ajustados con mediciones y explicados en el plan |
-| 6 — Medir la obra grande | `63328a7` | partial | medición anotada; falta la comparación visual |
+| 6 — Medir la obra grande | `63328a7` | done | medición anotada; comparación visual confirmada en T15 |
 
 `aaeb782` y `dcf400e` agregan el plan y su archivo de tests. No hay cambios fuera del alcance.
 
@@ -76,11 +76,10 @@ Capturas en `.verify/evidence/export-review/` (carpeta local, ignorada por git).
 ## Problems in the plan and the tests file
 
 - Plan, paso 4: cierra las «puertas laterales» del diálogo, pero no la espera de «Guardar como», cuando todavía no hay diálogo que tape la app. De ahí sale el bloqueante.
-- Plan, paso 6, y `docs/performance.md`: piden comprobar el avance con la pestaña oculta, pero la tabla no tiene dónde anotarlo. La decisión «sigue al cambiar de pestaña» no tiene evidencia escrita hasta que se haga T15.
+- Plan, paso 6, y `docs/performance.md`: piden comprobar el avance con la pestaña oculta, pero la tabla no tiene dónde anotarlo. La decisión «sigue al cambiar de pestaña» no tenía evidencia escrita hasta que se hizo T15.
 
 ## Not run
 
-- T15, T16 y T17: requieren «Guardar como», reproductor, disco y navegadores de Windows.
 - Medición de `stress-test.mid`: no se repitió; es del usuario.
 
 ## Fixes applied
@@ -89,7 +88,7 @@ Capturas en `.verify/evidence/export-review/` (carpeta local, ignorada por git).
 
 - **Bloqueante, doble clic.** `start` en `src/export/use-video-export.ts` ignora las llamadas hasta que termina la anterior. `e2e/export-video.spec.ts` gana el recorrido «ignores a second click while the file is being chosen», que falla sin el arreglo.
 - **Plan, paso 4.** Explica la espera de «Guardar como» y refleja el código nuevo.
-- **Plan, paso 6, y `docs/performance.md`.** La tabla tiene la columna «Avanza en segundo plano». La fila anota lo que confirmó el usuario: sí, al cambiar de ventana. Cambiar de pestaña se comprueba en T15.
+- **Plan, paso 6, y `docs/performance.md`.** La tabla tiene la columna «Avanza en segundo plano». La fila anota lo que confirmó el usuario: sí, al cambiar de ventana. Cambiar de pestaña quedó confirmado en T15.
 - **Archivo de tests.** Pasa a 18 recorridos, y la nota de T12 ya no describe un fallo vigente.
 
 | Repetido con las correcciones | Result | Evidence |
@@ -123,7 +122,7 @@ Adds an **Export video** button that turns the imported work into a silent 1080p
 - A clean clone installs and builds, and its compiled version exports without any outside request.
 - Extra browser checks pass: exact frame count, zero-length work, canceling at 0% and while finishing, full disk, lost graphics card, and a double click with Chrome's real "Save as" window. The full disk and lost graphics card checks are not part of the suite.
 - Measured by hand on Windows: 10 minutes and 100 tracks export in about 6.5 minutes (814 MB) without memory growth, and the export continues after switching windows.
-- Pending: comparing a real work in a Windows player, continuing in a hidden tab, canceling and replacing real files, and exporting in Edge.
+- Checked by hand on Windows: a real work plays in a Windows player and matches the preview, the export continues in a hidden tab, canceling or replacing real files leaves nothing behind, and Edge exports too.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
