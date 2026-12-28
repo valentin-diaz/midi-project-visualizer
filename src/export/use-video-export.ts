@@ -20,6 +20,7 @@ export function useVideoExport() {
   /** Null while there is nothing to show. */
   const [state, setState] = useState<VideoExportState | null>(null);
   const runningExportRef = useRef<RunningVideoExport | null>(null);
+  const hasStartedRef = useRef(false);
   const isExporting = state?.status === "exporting";
 
   useEffect(() => {
@@ -34,6 +35,11 @@ export function useVideoExport() {
   }, [isExporting]);
 
   async function start(work: MusicalWork, midiFileName: string) {
+    // The button stays clickable while "Save as" is open, for example on a double click.
+    if (hasStartedRef.current) {
+      return;
+    }
+    hasStartedRef.current = true;
     try {
       const outputFile = await chooseVideoFile(createVideoFileName(midiFileName));
       if (!outputFile) {
@@ -59,6 +65,7 @@ export function useVideoExport() {
       console.error(error);
       setState({ status: "failed", message: FAILURE_MESSAGE });
     } finally {
+      hasStartedRef.current = false;
       runningExportRef.current = null;
     }
   }

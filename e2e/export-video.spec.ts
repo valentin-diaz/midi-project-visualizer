@@ -226,3 +226,36 @@ test("explains a failure and leaves no file", async ({ page }) => {
   ).toBeVisible();
   expect(await listStoredFiles(page)).toEqual([]);
 });
+
+test("ignores a second click while the file is being chosen", async ({ page }) => {
+  await openWork(page, 3);
+  await page.evaluate(() => {
+    let isChoosing = false;
+    Object.assign(window, {
+      choiceCount: 0,
+      // Like Chrome's, it takes a while and can't be opened twice.
+      showSaveFilePicker: async () => {
+        if (isChoosing) {
+          throw new DOMException("File picker already active.", "NotAllowedError");
+        }
+        isChoosing = true;
+        (window as unknown as { choiceCount: number }).choiceCount += 1;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        isChoosing = false;
+        throw new DOMException("The user closed the window.", "AbortError");
+      },
+    });
+  });
+  const exportButton = page.getByRole("button", { name: "Export video" });
+
+  await exportButton.dblclick();
+  // Longer than the choice, so that a wrong message from either click would be visible.
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+
+  // Closing the window must leave the button working.
+  await exportButton.click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { choiceCount: number }).choiceCount))
+    .toBe(2);
+});
