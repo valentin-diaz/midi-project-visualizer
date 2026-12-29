@@ -5,6 +5,14 @@ import {
   createNoteOn,
   createTrackName,
 } from "../test-support/midi-file-builder";
+import {
+  BACKGROUND_COLOR,
+  expectNoteColorInPreview,
+  locateNoteAtStart,
+  measureColorDistance,
+  type RgbColor,
+  readNoteColorInPreview,
+} from "../test-support/note-colors";
 
 const TICKS_PER_SECOND = 960;
 const PREVIOUS_VIDEO_TEXT = "previous video";
@@ -74,6 +82,30 @@ async function readVideoProperties(page: Page) {
     });
     return { width: video.videoWidth, height: video.videoHeight, duration: video.duration };
   });
+}
+
+/** Reads the first frame of the video, where the note of that pitch sounds. */
+async function readNoteColorInVideo(page: Page, pitch: number): Promise<RgbColor> {
+  return page.evaluate(async ({ horizontalFraction, verticalFraction }): Promise<RgbColor> => {
+    const storageFolder = await navigator.storage.getDirectory();
+    const file = await (await storageFolder.getFileHandle("steady.mp4")).getFile();
+    const video = document.createElement("video");
+    video.src = URL.createObjectURL(file);
+    await new Promise((resolve, reject) => {
+      video.onseeked = resolve;
+      video.onerror = reject;
+      video.currentTime = 0.5 / 60;
+    });
+    const context = new OffscreenCanvas(video.videoWidth, video.videoHeight).getContext("2d");
+    if (!context) {
+      throw new Error("The browser could not create a canvas.");
+    }
+    context.drawImage(video, 0, 0);
+    const x = Math.floor(video.videoWidth * horizontalFraction);
+    const y = Math.floor(video.videoHeight * verticalFraction);
+    const [red, green, blue] = context.getImageData(x, y, 1, 1).data;
+    return [red, green, blue];
+  }, locateNoteAtStart(pitch));
 }
 
 /** Average difference per color channel, from 0 to 255, between an image and a video frame. */
@@ -260,4 +292,30 @@ test("ignores a second click while the file is being chosen", async ({ page }) =
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { choiceCount: number }).choiceCount))
     .toBe(2);
+});
+
+test("exports the colors, opacities and hidden tracks of the preview", async ({ page }) => {
+  await openWork(page, 6);
+  await page.getByLabel("Color of Track from 72").fill("#ff0000");
+  await page.getByRole("slider", { name: "Opacity of Track from 72" }).focus();
+  for (let pressCount = 0; pressCount < 3; pressCount += 1) {
+    await page.keyboard.press("PageDown");
+  }
+  await page.getByRole("button", { name: "Hide Track from 48" }).click();
+  // Red at 70% over the background.
+  await expectNoteColorInPreview(page, 72, [182, 4, 5]);
+  await expectNoteColorInPreview(page, 48, BACKGROUND_COLOR);
+  const previewColor = await readNoteColorInPreview(page, 72);
+
+  await startExport(page);
+  await expect(page.getByRole("alertdialog", { name: "Video exported" })).toBeVisible({
+    timeout: 150_000,
+  });
+
+  // Encoding shifts the colors a little. Ignoring a setting would shift them by 70 or more.
+  const allowedDistance = 20;
+  const videoColor = await readNoteColorInVideo(page, 72);
+  expect(measureColorDistance(videoColor, previewColor)).toBeLessThan(allowedDistance);
+  const hiddenTrackColor = await readNoteColorInVideo(page, 48);
+  expect(measureColorDistance(hiddenTrackColor, BACKGROUND_COLOR)).toBeLessThan(allowedDistance);
 });
