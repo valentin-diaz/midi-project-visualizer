@@ -4,6 +4,7 @@ import { useVideoExport } from "../export/use-video-export";
 import { VideoExportDialog } from "../export/VideoExportDialog";
 import { useVideoExportAvailability } from "../export/video-export-availability";
 import { MidiImportError } from "../midi/read-musical-work";
+import { UndoRedoButtons } from "../project-settings/UndoRedoButtons";
 import { formatPlaybackTime } from "../shared/format-playback-time";
 import { ImportMidiButton } from "./ImportMidiButton";
 import { type ImportedWork, importMidiFile } from "./import-midi-file";
@@ -46,14 +47,17 @@ export function App() {
         <ImportMidiButton onFileSelected={handleMidiFile} />
         {importedWork && <WorkSummary importedWork={importedWork} />}
         {importedWork && (
-          <button
-            type="button"
-            className="ml-auto shrink-0 cursor-pointer rounded bg-accent px-3 py-1.5 font-medium text-accent-content disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={!isExportAvailable}
-            onClick={() => handleExportClick(importedWork)}
-          >
-            Export video
-          </button>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <UndoRedoButtons editor={importedWork.settingsEditor} />
+            <button
+              type="button"
+              className="cursor-pointer rounded bg-accent px-3 py-1.5 font-medium text-accent-content disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={!isExportAvailable}
+              onClick={() => handleExportClick(importedWork)}
+            >
+              Export video
+            </button>
+          </div>
         )}
       </header>
       <UnsupportedBrowserNotice />

@@ -117,3 +117,64 @@ test("finds tracks by name, and starts over with another work", async ({ page })
   await expect(searchInput).toHaveValue("");
   await expect(getNameInput(page, "Violins")).toBeVisible();
 });
+
+test("undoes a whole drag in one step", async ({ page }) => {
+  const undoButton = page.getByRole("button", { name: "Undo" });
+  const redoButton = page.getByRole("button", { name: "Redo" });
+  const opacitySlider = getOpacitySlider(page, "Violins");
+  await expect(undoButton).toBeDisabled();
+  await expect(redoButton).toBeDisabled();
+
+  const thumbBox = await opacitySlider.boundingBox();
+  if (!thumbBox) {
+    throw new Error("The opacity slider is not visible.");
+  }
+  const startX = thumbBox.x + thumbBox.width / 2;
+  const startY = thumbBox.y + thumbBox.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX - 100, startY, { steps: 10 });
+  await page.mouse.up();
+  const draggedOpacity = await opacitySlider.getAttribute("aria-valuenow");
+  expect(Number(draggedOpacity)).toBeLessThan(80);
+
+  await undoButton.click();
+  await expect(opacitySlider).toHaveAttribute("aria-valuenow", "100");
+  await expect(undoButton).toBeDisabled();
+
+  await redoButton.click();
+  await expect(opacitySlider).toHaveAttribute("aria-valuenow", String(draggedOpacity));
+  await expect(redoButton).toBeDisabled();
+});
+
+test("undoes and redoes every kind of change with the keyboard", async ({ page }) => {
+  await page.getByLabel("Color of Violins").fill("#ff0000");
+  await getNameInput(page, "Violins").fill("Solo");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Show only Cellos" }).click();
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, BACKGROUND_COLOR);
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, [255, 0, 0]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(getNameInput(page, "Violins")).toHaveValue("Violins");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.getByLabel("Color of Violins")).not.toHaveValue("#ff0000");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(page.getByLabel("Color of Violins")).toHaveValue("#ff0000");
+  await page.keyboard.press("ControlOrMeta+y");
+  await expect(getNameInput(page, "Solo")).toHaveValue("Solo");
+});
+
+test("undoes the text, not the settings, while writing a name", async ({ page }) => {
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  await getNameInput(page, "Violins").click();
+  await page.keyboard.type("x");
+
+  await page.keyboard.press("ControlOrMeta+z");
+
+  await expect(getNameInput(page, "Violins")).toHaveValue("Violins");
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+});

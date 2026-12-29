@@ -31,6 +31,7 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 3.
   - Botones para deshacer y rehacer, más Ctrl+Z, Ctrl+Shift+Z y Ctrl+Y (Cmd en Mac). Al escribir en un campo, Ctrl+Z deshace el texto. Buscar no es un paso.
   - Al escribir, espacio, flechas e Inicio son del texto. En la opacidad, espacio sigue reproduciendo.
   - El historial parte de cero con cada obra.
+- **Undo y Redo miden lo mismo que los demás botones de la cabecera.** Llevan `py-1.25` en vez de `py-1.5` para compensar su borde; si no, la cabecera crece 2 px al importar y **Import MIDI** se mueve. (2026-12-28, while implementing step 6)
 
 ## Approach
 
@@ -1780,8 +1781,9 @@ export function useUndoShortcuts(editor: ProjectSettingsEditor, isEnabled: boole
 import type { ProjectSettingsEditor } from "./project-settings-editor";
 import { useUndoAvailability } from "./use-project-settings";
 
+// The border adds 2 px: with less padding, they are as tall as the other buttons of the header.
 const BUTTON_CLASSES =
-  "cursor-pointer rounded border border-outline px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50";
+  "cursor-pointer rounded border border-outline px-3 py-1.25 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function UndoRedoButtons({ editor }: { editor: ProjectSettingsEditor }) {
   const { canUndo, canRedo } = useUndoAvailability(editor);
