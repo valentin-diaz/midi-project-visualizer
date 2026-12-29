@@ -40,6 +40,12 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 4.
 - **Renombrar no cambia la fecha ni el orden.** Si la fila saltara al primer lugar al confirmar el nombre, el clic que lo confirma caería sobre otra fila. Es el mismo defecto que se corrigió en el panel de pistas.
 - **El aviso de «abierto en otra pestaña» tarda medio segundo.** Ese margen permite que renombrar y pulsar «Open» de inmediato funcione (paso 2).
 
+**Precisiones del plan de pruebas:**
+
+- **Un cambio hecho mientras se guarda también se guarda antes de salir.** (2026-12-29, test plan)
+- **Al renombrar o eliminar, el aviso nombra el proyecto**, porque puede llegar cuando ya se abrió otro: «busy could not be renamed. It is open in another tab.» (2026-12-29, test plan)
+- **Soltar un MIDI con «Delete this project?» abierto lo importa.** La pregunta desaparece y no se elimina nada. (2026-12-29, test plan)
+
 ## Approach
 
 De adentro hacia afuera. Primero, que los ajustes se puedan completar y observar (1). Luego, guardar y leer proyectos (2), y decidir cuándo se guarda (3). Con eso, la app crea proyectos al importar (4), muestra la lista (5) y maneja los fallos (6).
@@ -83,6 +89,7 @@ Dos carpetas nuevas: `src/project-storage/`, la única que conoce Dexie, y `src/
 | `src/app/Workspace.tsx` | Modified | 4 | Recibe el proyecto |
 | `src/export/create-video-file-name.ts` y su prueba, `use-video-export.ts` | Modified | 4 | El video toma el nombre del proyecto |
 | `e2e/import-midi.spec.ts`, `track-settings.spec.ts`, `export-video.spec.ts` | Modified | 4 | Nombre sin «.mid» y sin confirmación |
+| `e2e/project-autosave.spec.ts` | New | 4 | Casos T9 y T10 del plan de pruebas |
 | `src/shared/NameInput.tsx` | New | 5 | Campo de nombre, antes solo de pistas |
 | `src/track-panel/TrackNameInput.tsx` | Deleted | 5 | Lo reemplaza `NameInput` |
 | `src/track-panel/TrackRow.tsx` | Modified | 5 | Usa `NameInput` |
@@ -91,7 +98,8 @@ Dos carpetas nuevas: `src/project-storage/`, la única que conoce Dexie, y `src/
 | `src/project-storage/use-stored-projects.ts` | New | 5 | La lista, siempre al día |
 | `src/project-list/ProjectList.tsx`, `ProjectRow.tsx` | New | 5 | Pantalla de la lista |
 | `AGENTS.md` | Modified | 2, 5 | Carpetas y convenciones |
-| `e2e/saved-projects.spec.ts` | New en 5, Modified en 6 | 5, 6 | Recorridos |
+| `e2e/saved-projects.spec.ts` | New en 5, Modified en 6 | 5, 6 | Recorridos, con los del plan de pruebas |
+| `e2e/export-video.spec.ts` | Modified | 5 | Caso T7 del plan de pruebas |
 | `src/project-storage/SaveFailureNotice.tsx` | New | 6 | Aviso con «Try again» |
 
 ## How to verify
@@ -364,7 +372,7 @@ export function reserveProject(projectId: string): Promise<() => void> {
   });
 }
 
-/** The message for the user when something could not be done with a project. */
+/** The message for the user when a project could not be opened. */
 export function describeProjectFailure(error: unknown, defaultMessage: string): string {
   return error instanceof ProjectInUseError ? error.message : defaultMessage;
 }
@@ -592,11 +600,13 @@ export class ProjectAutosave {
   }
 
   async #saveIfNeeded(): Promise<boolean> {
-    const settings = this.#editor.getSettings();
     try {
-      if (!this.#savedSettings || !haveSameContent(settings, this.#savedSettings)) {
+      let settings = this.#editor.getSettings();
+      // Repeats, because something may change while the project is being saved.
+      while (!this.#savedSettings || !haveSameContent(settings, this.#savedSettings)) {
         await this.#saveSettings(settings);
         this.#savedSettings = settings;
+        settings = this.#editor.getSettings();
       }
       this.#changeFailure(null);
       return true;
@@ -783,10 +793,12 @@ export function useSaveBeforeLeaving(autosave: ProjectAutosave) {
 
 Cada guardado lee los ajustes **al empezar**, no al pedirlo. Por eso, aunque se pidan varios seguidos, el último siempre guarda lo más nuevo y los intermedios se omiten si ya no hay diferencia.
 
+Al terminar, los vuelve a leer: si algo cambió mientras escribía, guarda otra vez. Sin ese `while`, `saveNow` respondería «guardado», el proyecto se cerraría y ese cambio se perdería.
+
 `getFailure` y `subscribeToFailure` son funciones flecha porque React las recibirá sueltas en el paso 6; un método normal perdería su `this`.
 
 **Verify:**
-1. `auto (command)` — `npm run check` → sin errores; pasan las 10 pruebas nuevas (6 de `project-autosave` y 4 de `save-failure`).
+1. `auto (command)` — `npm run check` → sin errores; pasan las 11 pruebas nuevas (7 de `project-autosave`, con T8 del plan de pruebas, y 4 de `save-failure`).
 2. `manual (happy path)` — Deferred to step 4: su recorrido muestra en DevTools cómo un cambio se guarda solo.
 
 **Suggested commit name:** `feat: decide when a project is saved`
@@ -1422,7 +1434,7 @@ function describeImportError(error: unknown): string {
    - **Needs:** Chromium y Chrome de Playwright.
    - **Consequences:** base de datos y videos en los perfiles temporales de Playwright, que se borran al terminar.
    - **Undo:** not needed.
-   - **Steps:** 1. Ejecutar el comando. Expected: pasan los 30 recorridos.
+   - **Steps:** 1. Ejecutar el comando. Expected: pasan 32 recorridos: los 30 que ya existen, y T9 y T10 del plan de pruebas.
 3. `manual (happy path)` — ver que un proyecto se guarda solo.
    - **Steps:**
      1. Abrir http://localhost:5173 e importar un MIDI. You should see: la obra, y en la cabecera su nombre sin «.mid».
@@ -1716,7 +1728,7 @@ export function ProjectRow({ project, onOpen, onRename, onDelete }: ProjectRowPr
 
 import { useState } from "react";
 import type { StoredProject } from "../project-storage/project-database";
-import { describeProjectFailure } from "../project-storage/project-reservation";
+import { ProjectInUseError } from "../project-storage/project-reservation";
 import { deleteProject, renameProject } from "../project-storage/project-storage";
 import { useStoredProjects } from "../project-storage/use-stored-projects";
 import { ConfirmationDialog } from "../shared/ConfirmationDialog";
@@ -1740,14 +1752,19 @@ export function ProjectList({ onOpen, onErrorChange }: ProjectListProps) {
       return true;
     } catch (error) {
       console.error(error);
-      onErrorChange(describeProjectFailure(error, failureMessage));
+      // The message names the project: it may arrive when another one is already open.
+      onErrorChange(
+        error instanceof ProjectInUseError
+          ? `${failureMessage} It is open in another tab.`
+          : failureMessage,
+      );
       return false;
     }
   }
 
-  function handleDeleteConfirmed({ id }: StoredProject) {
+  function handleDeleteConfirmed({ id, name }: StoredProject) {
     setProjectToDelete(null);
-    void tryChange(() => deleteProject(id), "The project could not be deleted.");
+    void tryChange(() => deleteProject(id), `${name} could not be deleted.`);
   }
 
   if (storedProjects.status === "loading") {
@@ -1780,7 +1797,7 @@ export function ProjectList({ onOpen, onErrorChange }: ProjectListProps) {
             onRename={(newName) =>
               tryChange(
                 () => renameProject(project.id, newName),
-                "The project could not be renamed.",
+                `${project.name} could not be renamed.`,
               )
             }
             onDelete={() => setProjectToDelete(project)}
@@ -2141,13 +2158,12 @@ test("lets only one tab work with a project", async ({ page, context }) => {
 
   await otherPage.getByRole("textbox", { name: "Name of duet" }).fill("Stolen");
   await otherPage.keyboard.press("Enter");
+  await expect(alert).toHaveText("duet could not be renamed. It is open in another tab.");
   await expectProjectNames(otherPage, ["duet"]);
 
   await otherPage.getByRole("button", { name: "Delete duet" }).click();
   await otherPage.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  // Longer than the wait for the other tab.
-  await otherPage.waitForTimeout(1000);
-  await expect(alert).toHaveText("This project is open in another tab.");
+  await expect(alert).toHaveText("duet could not be deleted. It is open in another tab.");
   await expectProjectNames(otherPage, ["duet"]);
 
   await goToProjectList(page);
@@ -2185,7 +2201,7 @@ test("explains that a project can't be opened, and opens the others", async ({ p
 2. `auto (browser)` — `npm run test:e2e -- saved-projects`, y luego `npm run test:e2e` completo.
    - **Consequences:** proyectos en los perfiles temporales de Playwright, que se borran al terminar.
    - **Undo:** not needed.
-   - **Steps:** 1. Ejecutar el primer comando. Expected: pasan 6 recorridos. 2. Ejecutar el segundo. Expected: pasan 36.
+   - **Steps:** 1. Ejecutar el primer comando. Expected: pasan 13 recorridos: los 6 de este paso y 7 del plan de pruebas. 2. Ejecutar el segundo. Expected: pasan 46.
    - **Look yourself at:** que la lista se lea bien y que el nombre no salte al pasar de texto a campo.
 3. `manual (happy path)` — retomar un trabajo de verdad.
    - **Steps:**
@@ -2390,7 +2406,7 @@ export function SaveFailureNotice({ autosave }: { autosave: ProjectAutosave }) {
 +}
 +
  test.beforeEach(async ({ page }) => {
-@@ -195,3 +210,58 @@
+@@ -194,3 +209,58 @@
    await openProject(page, "healthy");
    await expect(page.getByRole("alert")).toBeHidden();
  });
@@ -2460,7 +2476,7 @@ El recorrido simula el fallo en vez de llenar el disco, porque Chrome recuerda p
 2. `auto (browser)` — `npm run test:e2e`.
    - **Consequences:** proyectos en los perfiles temporales de Playwright, que se borran al terminar.
    - **Undo:** not needed.
-   - **Steps:** 1. Ejecutar el comando. Expected: pasan 38 recorridos.
+   - **Steps:** 1. Ejecutar el comando. Expected: pasan 52 recorridos.
 3. `manual` — el espacio realmente agotado. No se automatiza porque depende de cómo Chrome calcula el espacio.
    1. `npm run generate:stress-midi`.
    2. Abrir la app en una ventana de incógnito. En DevTools → **Application** → **Storage**, marcar **Simulate custom storage quota**, escribir `0.1` y recargar.
@@ -2475,7 +2491,7 @@ El recorrido simula el fallo en vez de llenar el disco, porque Chrome recuerda p
 ## Verification
 
 1. `auto (command)` — `npm run check` y `npm run build` → sin errores.
-2. `auto (browser)` — `npm run test:e2e` → pasan 38 recorridos. Cubren los tres criterios del roadmap: el proyecto vuelve igual, la lista crea, abre, renombra y elimina con confirmación, y la falta de espacio se avisa. También importar, reproducir, ajustar y exportar.
+2. `auto (browser)` — `npm run test:e2e` → pasan 52 recorridos. Cubren los tres criterios del roadmap: el proyecto vuelve igual, la lista crea, abre, renombra y elimina con confirmación, y la falta de espacio se avisa. También importar, reproducir, ajustar y exportar.
    - **Consequences:** solo perfiles temporales de Playwright. **Undo:** not needed.
 3. `auto (browser)` — recargar justo después de un cambio, 10 veces, en `npx vite preview`.
    - **Consequences:** un proyecto en un perfil temporal. **Undo:** not needed.
