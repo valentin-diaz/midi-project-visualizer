@@ -6,6 +6,7 @@ import type { ProjectSettingsEditor } from "../project-settings/project-settings
 import { useProjectSettings } from "../project-settings/use-project-settings";
 import { findTracksByName } from "./find-tracks-by-name";
 import { TrackRow } from "./TrackRow";
+import { useValueHeldWhilePressing } from "./use-value-held-while-pressing";
 
 interface TrackPanelProps {
   work: MusicalWork;
@@ -19,13 +20,15 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
     () => work.tracks.map((_, trackIndex) => getDefaultTrackName(work, trackIndex)),
     [work],
   );
-  const foundTrackIndexes = findTracksByName(
+  // A click elsewhere also confirms the name being written. These names decide which rows
+  // are shown and their height, so they wait for the click to reach its button.
+  const trackNames = useValueHeldWhilePressing(
     tracks.map(({ visibleName }, trackIndex) => ({
       visibleName,
       defaultName: defaultNames[trackIndex],
     })),
-    searchText,
   );
+  const foundTrackIndexes = findTracksByName(trackNames, searchText);
 
   return (
     <aside
@@ -61,6 +64,9 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
             trackIndex={trackIndex}
             track={tracks[trackIndex]}
             defaultName={defaultNames[trackIndex]}
+            isOriginalNameShown={
+              trackNames[trackIndex].visibleName !== trackNames[trackIndex].defaultName
+            }
           />
         ))}
       </ul>

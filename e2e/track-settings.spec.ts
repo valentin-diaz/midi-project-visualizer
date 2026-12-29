@@ -103,6 +103,23 @@ test("renames a track and keeps its original name", async ({ page }) => {
   await expect(page.getByText("Originally Violins")).toBeHidden();
 });
 
+test("responds to a click that also confirms a name", async ({ page }) => {
+  // Confirming adds a line to the first row, which moves the second one.
+  await getNameInput(page, "Violins").fill("First violins");
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  await expect(page.getByText("Originally Violins")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+
+  // Confirming takes the row out of the search.
+  const searchInput = page.getByRole("searchbox", { name: "Search tracks" });
+  await searchInput.fill("first");
+  await getNameInput(page, "First violins").fill("Solo");
+  await page.getByRole("button", { name: "Hide First violins" }).click();
+  await expect(page.getByText("No tracks match.")).toBeVisible();
+  await searchInput.fill("");
+  await expect(page.getByRole("button", { name: "Show Solo" })).toBeVisible();
+});
+
 test("finds tracks by name, and starts over with another work", async ({ page }) => {
   const searchInput = page.getByRole("searchbox", { name: "Search tracks" });
 
@@ -145,6 +162,29 @@ test("undoes a whole drag in one step", async ({ page }) => {
   await redoButton.click();
   await expect(opacitySlider).toHaveAttribute("aria-valuenow", String(draggedOpacity));
   await expect(redoButton).toBeDisabled();
+});
+
+test("undoes a drag in one step, even after playing the work in the middle", async ({ page }) => {
+  const opacitySlider = getOpacitySlider(page, "Violins");
+  const thumbBox = await opacitySlider.boundingBox();
+  if (!thumbBox) {
+    throw new Error("The opacity slider is not visible.");
+  }
+  const startX = thumbBox.x + thumbBox.width / 2;
+  const startY = thumbBox.y + thumbBox.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX - 50, startY, { steps: 5 });
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await page.mouse.move(startX - 100, startY, { steps: 5 });
+  await page.mouse.up();
+  await expect(opacitySlider).not.toHaveAttribute("aria-valuenow", "100");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+
+  await expect(opacitySlider).toHaveAttribute("aria-valuenow", "100");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
 });
 
 test("undoes and redoes every kind of change with the keyboard", async ({ page }) => {

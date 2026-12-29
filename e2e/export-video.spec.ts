@@ -177,7 +177,7 @@ test("exports the whole work, and it looks like the preview", async ({ page }) =
   const halfFrameSeconds = 0.5 / 60;
   const sameInstant = await measureDifferenceFromVideo(page, previewImage, 5 + halfFrameSeconds);
   const otherInstant = await measureDifferenceFromVideo(page, previewImage, 2.5);
-  // Measured: 1.3 and 3.2. Most of the 1.3 is the background, one level off after encoding.
+  // Measured: 0.8 and 2.8. Most of the 0.8 is the background, one level off after encoding.
   expect(sameInstant).toBeLessThan(2);
   expect(sameInstant).toBeLessThan(otherInstant / 2);
 });

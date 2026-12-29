@@ -16,6 +16,7 @@ interface TrackRowProps {
   trackIndex: number;
   track: TrackSettings;
   defaultName: string;
+  isOriginalNameShown: boolean;
 }
 
 /** Memoized: dragging a control of one track must not redraw the other 99. */
@@ -24,6 +25,7 @@ export const TrackRow = memo(function TrackRow({
   trackIndex,
   track,
   defaultName,
+  isOriginalNameShown,
 }: TrackRowProps) {
   const { visibleName, color, opacityPercentage, isHidden } = track;
 
@@ -72,7 +74,7 @@ export const TrackRow = memo(function TrackRow({
           Only
         </button>
       </div>
-      {visibleName !== defaultName && (
+      {isOriginalNameShown && (
         <p className="truncate text-content-muted text-sm">{`Originally ${defaultName}`}</p>
       )}
       <TrackOpacitySlider

@@ -17,7 +17,9 @@ export function createDefaultProjectSettings(
   };
 }
 
-/** The name in the MIDI file, or the track's position when it has none. */
+/** The name in the MIDI file, on one line, or the track's position when it has none. */
 export function getDefaultTrackName(work: MusicalWork, trackIndex: number): string {
-  return work.tracks[trackIndex].name.trim() || `Track ${trackIndex + 1}`;
+  // Text fields remove line breaks. Keeping them would make an untouched name look changed.
+  const nameOnOneLine = work.tracks[trackIndex].name.replace(/[\r\n]+/g, " ").trim();
+  return nameOnOneLine || `Track ${trackIndex + 1}`;
 }

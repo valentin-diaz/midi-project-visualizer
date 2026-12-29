@@ -1,4 +1,5 @@
 import { Slider } from "radix-ui";
+import { useRef } from "react";
 
 interface TrackOpacitySliderProps {
   trackName: string;
@@ -14,6 +15,20 @@ export function TrackOpacitySlider({
   onOpacityChange,
   onOpacityChangeEnd,
 }: TrackOpacitySliderProps) {
+  const isDraggingRef = useRef(false);
+
+  function handlePointerRelease() {
+    isDraggingRef.current = false;
+    onOpacityChangeEnd();
+  }
+
+  function handleKeyUp() {
+    // During a drag, a key such as the space bar must not split it into two changes.
+    if (!isDraggingRef.current) {
+      onOpacityChangeEnd();
+    }
+  }
+
   const opacityText = `${opacityPercentage}%`;
   return (
     <div className="flex items-center gap-2">
@@ -23,9 +38,13 @@ export function TrackOpacitySlider({
         max={100}
         value={[opacityPercentage]}
         onValueChange={([newOpacityPercentage]) => onOpacityChange(newOpacityPercentage)}
+        onPointerDown={(event) => {
+          // The slider only follows the main button.
+          isDraggingRef.current = event.button === 0;
+        }}
         // Not onValueCommit: it fires on every repetition of a key that is held down.
-        onLostPointerCapture={onOpacityChangeEnd}
-        onKeyUp={onOpacityChangeEnd}
+        onLostPointerCapture={handlePointerRelease}
+        onKeyUp={handleKeyUp}
         onBlur={onOpacityChangeEnd}
       >
         <Slider.Track className="relative h-1 flex-1 rounded-full bg-outline">

@@ -29,3 +29,9 @@ it("starts with the names of the file and the colors of the theme", () => {
     ],
   });
 });
+
+it("writes a name with several lines in one, as text fields do", () => {
+  const work = { tracks: [{ name: "Violins\r\nI", notes: [] }], durationSeconds: 1 };
+
+  expect(createDefaultProjectSettings(work, videoTheme).tracks[0].visibleName).toBe("Violins I");
+});
