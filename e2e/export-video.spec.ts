@@ -41,6 +41,8 @@ async function openWork(page: Page, durationSeconds: number) {
     mimeType: "audio/midi",
     buffer: Buffer.from(createWorkBytes(durationSeconds)),
   });
+  // The shortcuts don't work until the file has been imported.
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
 }
 
 async function startExport(page: Page) {
