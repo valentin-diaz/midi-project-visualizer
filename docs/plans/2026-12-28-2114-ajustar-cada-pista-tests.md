@@ -1,7 +1,7 @@
 # Test plan: ajustar cada pista y deshacer cualquier cambio
 
 **Implementation plan:** `docs/plans/2026-12-28-2114-ajustar-cada-pista.md`
-**Scope:** cambiar color, opacidad, nombre y visibilidad de cada pista, deshacer, reemplazar una obra con cambios y exportar con los ajustes. No repite lo que ya comprueban las 87 pruebas unitarias ni los 28 recorridos de Playwright.
+**Scope:** cambiar color, opacidad, nombre y visibilidad de cada pista, deshacer, reemplazar una obra con cambios y exportar con los ajustes. No repite lo que ya comprueban las 88 pruebas unitarias ni los 30 recorridos de Playwright.
 
 ## Prerequisites
 
@@ -50,7 +50,7 @@ Los casos `auto (browser)` usan Playwright con una ventana de 1280×720, salvo q
 **Steps:**
 1. `npm run check`
 2. `npm run test:e2e`
-**Expected:** ambos terminan con código 0; el segundo informa `28 passed`.
+**Expected:** ambos terminan con código 0; el segundo informa `30 passed`.
 
 ### T2 — Compilar desde un clon limpio
 **Covers:** Verification 2; Verify 2 de los pasos 2 y 3
@@ -139,7 +139,7 @@ Los casos `auto (browser)` usan Playwright con una ventana de 1280×720, salvo q
 1. Importar el dúo con el primer nombre `"Violins\nI"`.
 2. Hacer clic en el primer campo de nombre y presionar Tab, sin escribir.
 **Expected:** «Undo» sigue desactivado y no aparece ningún texto «Originally …».
-**Nota:** al planificarlo falla: «Undo» se activa y aparece «Originally Violins I».
+**Nota:** al planificarlo fallaba: «Undo» se activaba y aparecía «Originally Violins I». Corregido el 2026-12-29.
 
 ## Non-obvious paths
 
@@ -151,8 +151,10 @@ Los casos `auto (browser)` usan Playwright con una ventana de 1280×720, salvo q
 **Steps:**
 1. Importar el dúo y llenar «Name of Violins» con `First violins`, sin presionar Enter.
 2. Hacer un solo clic en el centro de «Hide Cellos».
-**Expected:** la primera pista se llama «First violins» y los chelos quedan ocultos: su botón dice «Show».
-**Nota:** al planificarlo falla: el nombre cambia, pero el botón de los chelos sigue en «Hide».
+3. Escribir `first` en «Search tracks». Llenar «Name of First violins» con `Solo` y, sin presionar Enter, hacer un solo clic en «Hide First violins».
+4. Borrar la búsqueda.
+**Expected:** tras 2, la primera pista se llama «First violins» y los chelos quedan ocultos: su botón dice «Show». Tras 3, se lee «No tracks match.». Tras 4, se ve «Show Solo».
+**Nota:** al planificarlo fallaba: el nombre cambiaba, pero el botón de los chelos seguía en «Hide». Corregido el 2026-12-29.
 
 ### T10 — Reproducir con Espacio a mitad de un arrastre
 **Covers:** decisiones «Un arrastre completo es un solo paso de deshacer» y «En la opacidad, espacio sigue reproduciendo»
@@ -164,7 +166,7 @@ Los casos `auto (browser)` usan Playwright con una ventana de 1280×720, salvo q
 2. Sin soltar, presionar Espacio. Mover otros 50 px a la izquierda y soltar.
 3. Pulsar «Undo» una vez.
 **Expected:** tras 2 la obra se reproduce (el botón dice «Pause») y la opacidad es menor que 80. Tras 3 vuelve a 100 y «Undo» queda desactivado.
-**Nota:** al planificarlo falla: tras 3 la opacidad queda en 76 y «Undo» sigue activo.
+**Nota:** al planificarlo fallaba: tras 3 la opacidad quedaba en 76 y «Undo» seguía activo. Corregido el 2026-12-29.
 
 ### T11 — Deshacer a mitad de un arrastre
 **Covers:** nota del paso 6, «Si se presiona Ctrl+Z a mitad del arrastre, `undo` lo cierra primero»

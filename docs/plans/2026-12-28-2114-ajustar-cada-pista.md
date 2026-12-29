@@ -32,6 +32,9 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 3.
   - Al escribir, espacio, flechas e Inicio son del texto. En la opacidad, espacio sigue reproduciendo.
   - El historial parte de cero con cada obra.
 - **Undo y Redo miden lo mismo que los demás botones de la cabecera.** Llevan `py-1.25` en vez de `py-1.5` para compensar su borde; si no, la cabecera crece 2 px al importar y **Import MIDI** se mueve. (2026-12-28, while implementing step 6)
+- **La lista no se mueve mientras se presiona el ratón.** Un clic fuera del campo confirma el nombre, y eso puede agregar «Originally …» o sacar la fila de la búsqueda. Esos cambios esperan a que el clic llegue a su botón. (2026-12-29, pre-merge review; cambia el código del paso 5)
+- **Soltar una tecla no cierra un arrastre de la opacidad.** Solo lo cierra soltar el ratón, perder el foco u otro cambio. (2026-12-29, pre-merge review; cambia el código del paso 5)
+- **El nombre inicial va en una sola línea.** Los saltos de línea del MIDI se cambian por espacios, porque los campos de texto los quitan. (2026-12-29, pre-merge review; cambia el código del paso 1)
 
 ## Approach
 
