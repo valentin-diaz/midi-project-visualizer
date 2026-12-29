@@ -1,0 +1,88 @@
+import { memo } from "react";
+import {
+  changeTrack,
+  showOnlyTrack,
+  type TrackSettings,
+} from "../project-settings/project-settings";
+import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
+import { TrackColorInput } from "./TrackColorInput";
+import { TrackNameInput } from "./TrackNameInput";
+import { TrackOpacitySlider } from "./TrackOpacitySlider";
+
+const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
+
+interface TrackRowProps {
+  editor: ProjectSettingsEditor;
+  trackIndex: number;
+  track: TrackSettings;
+  defaultName: string;
+}
+
+/** Memoized: dragging a control of one track must not redraw the other 99. */
+export const TrackRow = memo(function TrackRow({
+  editor,
+  trackIndex,
+  track,
+  defaultName,
+}: TrackRowProps) {
+  const { visibleName, color, opacityPercentage, isHidden } = track;
+
+  function changeInOneStep(change: Partial<TrackSettings>) {
+    editor.apply((settings) => changeTrack(settings, trackIndex, change));
+  }
+
+  function changeContinuously(change: Partial<TrackSettings>) {
+    editor.applyContinuously((settings) => changeTrack(settings, trackIndex, change));
+  }
+
+  function finishChange() {
+    editor.finishContinuousChange();
+  }
+
+  return (
+    <li
+      className={`flex flex-col gap-1 border-t border-outline px-3 py-2 ${isHidden ? "opacity-60" : ""}`}
+    >
+      <div className="flex items-center gap-2">
+        <TrackColorInput
+          trackName={visibleName}
+          color={color}
+          onColorChange={(newColor) => changeContinuously({ color: newColor })}
+          onColorChangeEnd={finishChange}
+        />
+        <TrackNameInput
+          visibleName={visibleName}
+          defaultName={defaultName}
+          onRename={(newName) => changeInOneStep({ visibleName: newName })}
+        />
+        <button
+          type="button"
+          aria-label={`${isHidden ? "Show" : "Hide"} ${visibleName}`}
+          className={BUTTON_CLASSES}
+          onClick={() => changeInOneStep({ isHidden: !isHidden })}
+        >
+          {isHidden ? "Show" : "Hide"}
+        </button>
+        <button
+          type="button"
+          aria-label={`Show only ${visibleName}`}
+          className={BUTTON_CLASSES}
+          onClick={() => editor.apply((settings) => showOnlyTrack(settings, trackIndex))}
+        >
+          Only
+        </button>
+      </div>
+      {visibleName !== defaultName && (
+        <p className="truncate text-content-muted text-sm">{`Originally ${defaultName}`}</p>
+      )}
+      <TrackOpacitySlider
+        trackName={visibleName}
+        opacityPercentage={opacityPercentage}
+        onOpacityChange={(newOpacityPercentage) =>
+          changeContinuously({ opacityPercentage: newOpacityPercentage })
+        }
+        onOpacityChangeEnd={finishChange}
+      />
+    </li>
+  );
+});

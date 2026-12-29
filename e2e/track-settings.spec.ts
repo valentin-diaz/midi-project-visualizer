@@ -1,0 +1,119 @@
+import { expect, type Page, test } from "@playwright/test";
+import {
+  createMidiFileBytes,
+  createNoteOff,
+  createNoteOn,
+  createTrackName,
+} from "../test-support/midi-file-builder";
+import { BACKGROUND_COLOR, expectNoteColorInPreview } from "../test-support/note-colors";
+
+const VIOLIN_PITCH = 72;
+const CELLO_PITCH = 48;
+
+const DUET_BYTES = createMidiFileBytes([
+  [createTrackName("Violins"), createNoteOn(0, VIOLIN_PITCH), createNoteOff(9600, VIOLIN_PITCH)],
+  [createTrackName("Cellos"), createNoteOn(0, CELLO_PITCH), createNoteOff(9600, CELLO_PITCH)],
+]);
+
+async function importDuet(page: Page, fileName: string) {
+  await page.getByLabel("MIDI file").setInputFiles({
+    name: fileName,
+    mimeType: "audio/midi",
+    buffer: Buffer.from(DUET_BYTES),
+  });
+}
+
+function getNameInput(page: Page, trackName: string) {
+  return page.getByRole("textbox", { name: `Name of ${trackName}` });
+}
+
+function getOpacitySlider(page: Page, trackName: string) {
+  return page.getByRole("slider", { name: `Opacity of ${trackName}` });
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await importDuet(page, "duet.mid");
+  await expect(page.getByText("duet.mid · 2 tracks · 0:10")).toBeVisible();
+});
+
+test("shows a new color and opacity in the preview", async ({ page }) => {
+  await page.getByLabel("Color of Violins").fill("#ff0000");
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, [255, 0, 0]);
+
+  const opacitySlider = getOpacitySlider(page, "Violins");
+  await opacitySlider.focus();
+  for (let pressCount = 0; pressCount < 5; pressCount += 1) {
+    await page.keyboard.press("PageDown");
+  }
+
+  await expect(opacitySlider).toHaveAttribute("aria-valuenow", "50");
+  // Halfway between red and the background.
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, [133, 7, 9]);
+});
+
+test("uses the arrows for the opacity while its slider has the focus", async ({ page }) => {
+  const opacitySlider = getOpacitySlider(page, "Violins");
+  await opacitySlider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+
+  await expect(opacitySlider).toHaveAttribute("aria-valuenow", "99");
+  await expect(page.getByText("0:00 / 0:10")).toBeVisible();
+
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+});
+
+test("hides a track, shows only one and shows all", async ({ page }) => {
+  const showAllButton = page.getByRole("button", { name: "Show all" });
+  await expect(showAllButton).toBeDisabled();
+
+  await page.getByRole("button", { name: "Hide Violins" }).click();
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, BACKGROUND_COLOR);
+
+  await page.getByRole("button", { name: "Show only Violins" }).click();
+  await expectNoteColorInPreview(page, CELLO_PITCH, BACKGROUND_COLOR);
+  await expect(page.getByRole("button", { name: "Hide Violins" })).toBeVisible();
+
+  await showAllButton.click();
+  await expect(page.getByRole("button", { name: "Hide Cellos" })).toBeVisible();
+  await expect(showAllButton).toBeDisabled();
+});
+
+test("renames a track and keeps its original name", async ({ page }) => {
+  await getNameInput(page, "Violins").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("First violins");
+  await page.keyboard.press("Enter");
+
+  await expect(getNameInput(page, "First violins")).toHaveValue("First violins");
+  await expect(page.getByText("Originally Violins")).toBeVisible();
+  // The space was written, not used to play the work.
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+
+  await getNameInput(page, "First violins").fill("Discarded");
+  await page.keyboard.press("Escape");
+  await expect(getNameInput(page, "First violins")).toHaveValue("First violins");
+
+  await getNameInput(page, "First violins").fill("");
+  await page.keyboard.press("Enter");
+  await expect(getNameInput(page, "Violins")).toHaveValue("Violins");
+  await expect(page.getByText("Originally Violins")).toBeHidden();
+});
+
+test("finds tracks by name, and starts over with another work", async ({ page }) => {
+  const searchInput = page.getByRole("searchbox", { name: "Search tracks" });
+
+  await searchInput.fill("cell");
+  await expect(getNameInput(page, "Cellos")).toBeVisible();
+  await expect(getNameInput(page, "Violins")).toBeHidden();
+
+  await searchInput.fill("timpani");
+  await expect(page.getByText("No tracks match.")).toBeVisible();
+
+  await importDuet(page, "other.mid");
+  await expect(searchInput).toHaveValue("");
+  await expect(getNameInput(page, "Violins")).toBeVisible();
+});

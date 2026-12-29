@@ -7,6 +7,8 @@ import { ProjectSettingsEditor } from "../project-settings/project-settings-edit
 import { videoTheme } from "../video/video-theme";
 
 export interface ImportedWork {
+  /** Different on each import, even of the same file. */
+  importId: string;
   fileName: string;
   work: MusicalWork;
   clock: PlaybackClock;
@@ -19,6 +21,7 @@ export async function importMidiFile(file: File): Promise<ImportedWork> {
   const fileBytes = new Uint8Array(await file.arrayBuffer());
   const work = readMusicalWork(fileBytes);
   return {
+    importId: crypto.randomUUID(),
     fileName: file.name,
     work,
     clock: new PlaybackClock(work.durationSeconds),
