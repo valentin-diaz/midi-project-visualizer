@@ -7,20 +7,23 @@ import {
   Texture,
   WebWorkerAdapter,
 } from "pixi.js";
-import type { MusicalWork } from "../midi/musical-work";
-import {
-  computeVisibleNoteRectangles,
-  createNoteTimeline,
-  type NoteTimeline,
-} from "./piano-roll-layout";
-import { createTrackColor } from "./track-colors";
+import type { TrackSettings } from "../project-settings/project-settings";
+import { computeVisibleNoteRectangles, type NoteTimeline } from "./piano-roll-layout";
 import type { VideoTheme } from "./video-theme";
 
-/** Everything a frame needs besides the time. Prepared once per work. */
+/** The settings of a track, ready to draw, so frames don't parse color text. */
+interface TrackAppearance {
+  tint: number;
+  /** From 0 to 1. */
+  alpha: number;
+  isHidden: boolean;
+}
+
+/** Everything a frame needs besides the time. Prepared again when a setting changes. */
 export interface PianoRollScene {
   timeline: NoteTimeline;
-  /** One RGB number per track, so frames don't parse color text. */
-  trackColors: number[];
+  /** One per track of the work, in the same order. */
+  trackAppearances: TrackAppearance[];
 }
 
 export interface PianoRollRenderer {
@@ -30,12 +33,17 @@ export interface PianoRollRenderer {
   destroy: () => void;
 }
 
-export function createPianoRollScene(work: MusicalWork, theme: VideoTheme): PianoRollScene {
+export function createPianoRollScene(
+  timeline: NoteTimeline,
+  tracks: readonly TrackSettings[],
+): PianoRollScene {
   return {
-    timeline: createNoteTimeline(work),
-    trackColors: work.tracks.map((_, trackIndex) =>
-      new Color(createTrackColor(trackIndex, theme.trackColors)).toNumber(),
-    ),
+    timeline,
+    trackAppearances: tracks.map(({ color, opacityPercentage, isHidden }) => ({
+      tint: new Color(color).toNumber(),
+      alpha: opacityPercentage / 100,
+      isHidden,
+    })),
   };
 }
 
@@ -74,11 +82,18 @@ export async function createPianoRollRenderer(
 
   return {
     renderFrame(scene, timeSeconds) {
-      const rectangles = computeVisibleNoteRectangles(scene.timeline, timeSeconds, theme);
+      const rectangles = computeVisibleNoteRectangles(
+        scene.timeline,
+        timeSeconds,
+        theme,
+        (trackIndex) => scene.trackAppearances[trackIndex].isHidden,
+      );
       for (const [spriteIndex, rectangle] of rectangles.entries()) {
         const noteSprite = getNoteSprite(spriteIndex);
         noteSprite.visible = true;
-        noteSprite.tint = scene.trackColors[rectangle.trackIndex];
+        const { tint, alpha } = scene.trackAppearances[rectangle.trackIndex];
+        noteSprite.tint = tint;
+        noteSprite.alpha = alpha;
         noteSprite.position.set(rectangle.x, rectangle.y);
         noteSprite.setSize(rectangle.width, rectangle.height);
       }

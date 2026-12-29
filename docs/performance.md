@@ -20,6 +20,7 @@
 |---|---|---|---|---|---|---|
 | 2026-12-27 | `stress-test.mid` | 100 pistas, 10:00 | AMD Ryzen 7, RTX 5060, pantalla 2K de 165 Hz | 165,0 | 100,0 % (10 724 cuadros) | Menos de 1 s |
 | 2026-12-27 | Obra propia | 22 pistas, 2:43 | AMD Ryzen 7, RTX 5060, pantalla 2K de 165 Hz | 165 | 100 % | Menos de 1 s |
+| 2026-12-29 | `stress-test.mid`, con el panel de pistas | 100 pistas, 10:00 | AMD Ryzen 7, RTX 5060, pantalla 2K de 165 Hz | 165,0 | 100,0 % (12 255 cuadros) | No se midió |
 
 # Exportación
 

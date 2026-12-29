@@ -3,29 +3,36 @@ import { UnsupportedBrowserNotice } from "../browser-support/UnsupportedBrowserN
 import { useVideoExport } from "../export/use-video-export";
 import { VideoExportDialog } from "../export/VideoExportDialog";
 import { useVideoExportAvailability } from "../export/video-export-availability";
-import { FrameTimingOverlay, isFrameTimingRequested } from "../frame-timing/FrameTimingOverlay";
 import { MidiImportError } from "../midi/read-musical-work";
-import { PlaybackControls } from "../playback/PlaybackControls";
+import { UndoRedoButtons } from "../project-settings/UndoRedoButtons";
 import { formatPlaybackTime } from "../shared/format-playback-time";
-import { PianoRollPreview } from "../video/PianoRollPreview";
 import { ImportMidiButton } from "./ImportMidiButton";
 import { type ImportedWork, importMidiFile } from "./import-midi-file";
+import { ReplaceWorkDialog } from "./ReplaceWorkDialog";
 import { useMidiFileDrop } from "./use-midi-file-drop";
+import { Workspace } from "./Workspace";
 
 export function App() {
   const [importedWork, setImportedWork] = useState<ImportedWork | null>(null);
+  const [workToConfirm, setWorkToConfirm] = useState<ImportedWork | null>(null);
   const [importErrorMessage, setImportErrorMessage] = useState<string | null>(null);
   const isExportAvailable = useVideoExportAvailability();
   const videoExport = useVideoExport();
+  const areShortcutsEnabled = videoExport.state === null && workToConfirm === null;
 
   async function handleMidiFile(file: File) {
-    // The export dialog covers the app, but a file can still be dropped on it.
-    if (videoExport.state) {
+    // A dialog covers the app, but a file can still be dropped on it.
+    if (videoExport.state || workToConfirm) {
       return;
     }
     try {
-      setImportedWork(await importMidiFile(file));
+      const newWork = await importMidiFile(file);
       setImportErrorMessage(null);
+      if (importedWork?.settingsEditor.hasChanges()) {
+        setWorkToConfirm(newWork);
+      } else {
+        setImportedWork(newWork);
+      }
     } catch (error) {
       setImportErrorMessage(
         error instanceof MidiImportError ? error.message : "The file could not be read.",
@@ -35,9 +42,9 @@ export function App() {
 
   useMidiFileDrop(handleMidiFile);
 
-  function handleExportClick({ clock, work, fileName }: ImportedWork) {
+  function handleExportClick({ clock, work, settingsEditor, fileName }: ImportedWork) {
     clock.pause();
-    void videoExport.start(work, fileName);
+    void videoExport.start(work, settingsEditor.getSettings(), fileName);
   }
 
   return (
@@ -47,14 +54,17 @@ export function App() {
         <ImportMidiButton onFileSelected={handleMidiFile} />
         {importedWork && <WorkSummary importedWork={importedWork} />}
         {importedWork && (
-          <button
-            type="button"
-            className="ml-auto shrink-0 cursor-pointer rounded bg-accent px-3 py-1.5 font-medium text-accent-content disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={!isExportAvailable}
-            onClick={() => handleExportClick(importedWork)}
-          >
-            Export video
-          </button>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <UndoRedoButtons editor={importedWork.settingsEditor} />
+            <button
+              type="button"
+              className="cursor-pointer rounded bg-accent px-3 py-1.5 font-medium text-accent-content disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={!isExportAvailable}
+              onClick={() => handleExportClick(importedWork)}
+            >
+              Export video
+            </button>
+          </div>
         )}
       </header>
       <UnsupportedBrowserNotice />
@@ -75,17 +85,7 @@ export function App() {
       )}
       <main className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {importedWork ? (
-          <>
-            <PianoRollPreview
-              work={importedWork.work}
-              getPositionSeconds={() => importedWork.clock.getPositionSeconds()}
-            />
-            <PlaybackControls
-              clock={importedWork.clock}
-              areShortcutsEnabled={videoExport.state === null}
-            />
-            {isFrameTimingRequested() && <FrameTimingOverlay clock={importedWork.clock} />}
-          </>
+          <Workspace importedWork={importedWork} areShortcutsEnabled={areShortcutsEnabled} />
         ) : (
           <p className="m-auto text-content-muted">Import a MIDI file, or drop it here.</p>
         )}
@@ -95,6 +95,13 @@ export function App() {
           state={videoExport.state}
           onCancel={videoExport.cancel}
           onDismiss={videoExport.dismiss}
+        />
+      )}
+      {workToConfirm && (
+        <ReplaceWorkDialog
+          fileName={workToConfirm.fileName}
+          onReplace={() => setImportedWork(workToConfirm)}
+          onClose={() => setWorkToConfirm(null)}
         />
       )}
     </div>

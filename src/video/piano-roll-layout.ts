@@ -41,6 +41,7 @@ export function computeVisibleNoteRectangles(
   timeline: NoteTimeline,
   timeSeconds: number,
   theme: VideoTheme,
+  isTrackHidden: (trackIndex: number) => boolean,
 ): NoteRectangle[] {
   const { frame, nowLine, notes: noteTheme } = theme;
   const nowLineY = frame.height - nowLine.distanceFromBottom;
@@ -65,6 +66,9 @@ export function computeVisibleNoteRectangles(
   const rectangles: NoteRectangle[] = [];
   for (let index = firstIndex; index < endIndex; index += 1) {
     const note = timeline.notes[index];
+    if (isTrackHidden(note.trackIndex)) {
+      continue;
+    }
     const drawnSeconds = Math.max(note.durationSeconds, minimumDrawnSeconds);
     const secondsUntilStart = note.startSeconds - timeSeconds;
     const secondsUntilEnd = secondsUntilStart + drawnSeconds;

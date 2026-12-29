@@ -21,6 +21,8 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 | `src/app/` | The screen, and how the other modules connect |
 | `src/midi/` | Turns MIDI bytes into a `MusicalWork`. In the app, only this folder imports `midi-file` |
 | `src/video/` | What the video looks like. Only `piano-roll-renderer.ts` imports `pixi.js` |
+| `src/project-settings/` | What the user decides about a work, with undo and redo. Only this folder imports `zustand` and `zundo` |
+| `src/track-panel/` | The list where the user changes each track |
 | `src/export/` | Turns a work into an MP4 file, in a worker. Only this folder imports `mediabunny` |
 | `src/playback/` | The current position, and its controls |
 | `src/frame-timing/` | The smoothness meter, shown with `?stats` in the address |
@@ -33,8 +35,11 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 - **Styles stay out of the logic.** Interface colors live only in
   `src/styles/interface-theme.css`. The video's colors and sizes live only in
   `src/video/video-theme.ts`. Don't write colors anywhere else.
-- **Every video frame depends only on the work, the theme and the time.** Never
-  keep state between frames: seeking and exporting rely on it.
+- **Every video frame depends only on the work, its settings, the theme and the
+  time.** Never keep state between frames: seeking and exporting rely on it.
+- **Settings change only through `ProjectSettingsEditor`**, so that every change can
+  be undone. They are plain data, and the `MusicalWork` never changes: it keeps
+  what the MIDI file says.
 - The interface, the code and its comments are in English.
 - Names are descriptive. Don't abbreviate.
 - Unit tests live next to the code as `*.test.ts`; browser journeys, in `e2e/*.spec.ts`.

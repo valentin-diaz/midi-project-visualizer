@@ -16,7 +16,7 @@ function computeRectanglesOfNotes(notes: MusicalNote[], timeSeconds: number) {
     tracks: [{ name: "Violins", notes }],
     durationSeconds: 100,
   });
-  return computeVisibleNoteRectangles(timeline, timeSeconds, testTheme);
+  return computeVisibleNoteRectangles(timeline, timeSeconds, testTheme, () => false);
 }
 
 describe("computeVisibleNoteRectangles", () => {
@@ -86,5 +86,25 @@ describe("computeVisibleNoteRectangles", () => {
     }));
 
     expect(computeRectanglesOfNotes(notes, 0)).toHaveLength(2);
+  });
+
+  it("omits the notes of hidden tracks", () => {
+    const notes = [{ pitch: 21, startSeconds: 0, durationSeconds: 1 }];
+    const timeline = createNoteTimeline({
+      tracks: [
+        { name: "Violins", notes },
+        { name: "Cellos", notes },
+      ],
+      durationSeconds: 1,
+    });
+
+    const rectangles = computeVisibleNoteRectangles(
+      timeline,
+      0,
+      testTheme,
+      (trackIndex) => trackIndex === 0,
+    );
+
+    expect(rectangles.map((rectangle) => rectangle.trackIndex)).toEqual([1]);
   });
 });

@@ -6,6 +6,7 @@ import {
   StreamTarget,
   type StreamTargetChunk,
 } from "mediabunny";
+import { createNoteTimeline } from "../video/piano-roll-layout";
 import { createPianoRollRenderer, createPianoRollScene } from "../video/piano-roll-renderer";
 import type { VideoExportRequest } from "./video-export-messages";
 import { countVideoFrames } from "./video-export-schedule";
@@ -36,13 +37,13 @@ export async function writeVideoFile(request: VideoExportRequest, options: Write
 }
 
 async function encodeVideo(
-  { work, theme }: VideoExportRequest,
+  { work, settings, theme }: VideoExportRequest,
   fileStream: FileSystemWritableFileStream,
   { onProgress, cancelSignal }: WriteVideoFileOptions,
 ) {
   const { codec, width, height, framesPerSecond, bitsPerSecond } = videoExportSettings;
   const totalFrameCount = countVideoFrames(work.durationSeconds, framesPerSecond);
-  const scene = createPianoRollScene(work, theme);
+  const scene = createPianoRollScene(createNoteTimeline(work), settings.tracks);
 
   const canvas = new OffscreenCanvas(width, height);
   let hasLostGraphicsCard = false;
