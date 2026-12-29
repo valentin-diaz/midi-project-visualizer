@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { MusicalWork } from "../midi/musical-work";
+import type { ProjectSettings } from "../project-settings/project-settings";
 import { videoTheme } from "../video/video-theme";
 import { chooseVideoFile } from "./choose-video-file";
 import { createVideoFileName } from "./create-video-file-name";
@@ -34,7 +35,7 @@ export function useVideoExport() {
     return () => window.removeEventListener("beforeunload", askBeforeLeaving);
   }, [isExporting]);
 
-  async function start(work: MusicalWork, midiFileName: string) {
+  async function start(work: MusicalWork, settings: ProjectSettings, midiFileName: string) {
     // The button stays clickable while "Save as" is open, for example on a double click.
     if (hasStartedRef.current) {
       return;
@@ -58,7 +59,10 @@ export function useVideoExport() {
         });
       };
       showProgress(0);
-      const runningExport = startVideoExport({ work, theme: videoTheme, outputFile }, showProgress);
+      const runningExport = startVideoExport(
+        { work, settings, theme: videoTheme, outputFile },
+        showProgress,
+      );
       runningExportRef.current = runningExport;
       setState(describeResult(await runningExport.result, outputFile.name));
     } catch (error) {

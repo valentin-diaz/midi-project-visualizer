@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MusicalWork } from "../midi/musical-work";
+import type { TrackSettings } from "../project-settings/project-settings";
 import { useAnimationFrame } from "../shared/use-animation-frame";
+import { createNoteTimeline } from "./piano-roll-layout";
 import {
   createPianoRollRenderer,
   createPianoRollScene,
@@ -10,14 +12,16 @@ import { videoTheme } from "./video-theme";
 
 interface PianoRollPreviewProps {
   work: MusicalWork;
+  tracks: readonly TrackSettings[];
   getPositionSeconds: () => number;
 }
 
-export function PianoRollPreview({ work, getPositionSeconds }: PianoRollPreviewProps) {
+export function PianoRollPreview({ work, tracks, getPositionSeconds }: PianoRollPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [renderer, setRenderer] = useState<PianoRollRenderer | null>(null);
   const [hasDrawingFailed, setHasDrawingFailed] = useState(false);
-  const scene = useMemo(() => createPianoRollScene(work, videoTheme), [work]);
+  const timeline = useMemo(() => createNoteTimeline(work), [work]);
+  const scene = useMemo(() => createPianoRollScene(timeline, tracks), [timeline, tracks]);
 
   useEffect(() => {
     const container = containerRef.current;

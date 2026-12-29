@@ -3,20 +3,19 @@ import { UnsupportedBrowserNotice } from "../browser-support/UnsupportedBrowserN
 import { useVideoExport } from "../export/use-video-export";
 import { VideoExportDialog } from "../export/VideoExportDialog";
 import { useVideoExportAvailability } from "../export/video-export-availability";
-import { FrameTimingOverlay, isFrameTimingRequested } from "../frame-timing/FrameTimingOverlay";
 import { MidiImportError } from "../midi/read-musical-work";
-import { PlaybackControls } from "../playback/PlaybackControls";
 import { formatPlaybackTime } from "../shared/format-playback-time";
-import { PianoRollPreview } from "../video/PianoRollPreview";
 import { ImportMidiButton } from "./ImportMidiButton";
 import { type ImportedWork, importMidiFile } from "./import-midi-file";
 import { useMidiFileDrop } from "./use-midi-file-drop";
+import { Workspace } from "./Workspace";
 
 export function App() {
   const [importedWork, setImportedWork] = useState<ImportedWork | null>(null);
   const [importErrorMessage, setImportErrorMessage] = useState<string | null>(null);
   const isExportAvailable = useVideoExportAvailability();
   const videoExport = useVideoExport();
+  const areShortcutsEnabled = videoExport.state === null;
 
   async function handleMidiFile(file: File) {
     // The export dialog covers the app, but a file can still be dropped on it.
@@ -35,9 +34,9 @@ export function App() {
 
   useMidiFileDrop(handleMidiFile);
 
-  function handleExportClick({ clock, work, fileName }: ImportedWork) {
+  function handleExportClick({ clock, work, settingsEditor, fileName }: ImportedWork) {
     clock.pause();
-    void videoExport.start(work, fileName);
+    void videoExport.start(work, settingsEditor.getSettings(), fileName);
   }
 
   return (
@@ -75,17 +74,7 @@ export function App() {
       )}
       <main className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {importedWork ? (
-          <>
-            <PianoRollPreview
-              work={importedWork.work}
-              getPositionSeconds={() => importedWork.clock.getPositionSeconds()}
-            />
-            <PlaybackControls
-              clock={importedWork.clock}
-              areShortcutsEnabled={videoExport.state === null}
-            />
-            {isFrameTimingRequested() && <FrameTimingOverlay clock={importedWork.clock} />}
-          </>
+          <Workspace importedWork={importedWork} areShortcutsEnabled={areShortcutsEnabled} />
         ) : (
           <p className="m-auto text-content-muted">Import a MIDI file, or drop it here.</p>
         )}
