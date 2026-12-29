@@ -178,3 +178,28 @@ test("undoes the text, not the settings, while writing a name", async ({ page })
   await expect(getNameInput(page, "Violins")).toHaveValue("Violins");
   await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
 });
+
+test("asks before replacing a work with changes", async ({ page }) => {
+  const dialog = page.getByRole("alertdialog", { name: "Replace the current work?" });
+  await page.getByRole("button", { name: "Hide Violins" }).click();
+
+  await importDuet(page, "other.mid");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("duet.mid · 2 tracks · 0:10")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show Violins" })).toBeVisible();
+
+  await importDuet(page, "other.mid");
+  await dialog.getByRole("button", { name: "Replace" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("other.mid · 2 tracks · 0:10")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide Violins" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+  // Nothing has changed in the new work, so there is nothing to lose.
+  await importDuet(page, "third.mid");
+  await expect(page.getByText("third.mid · 2 tracks · 0:10")).toBeVisible();
+  await expect(dialog).toBeHidden();
+});

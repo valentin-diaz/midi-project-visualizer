@@ -8,24 +8,31 @@ import { UndoRedoButtons } from "../project-settings/UndoRedoButtons";
 import { formatPlaybackTime } from "../shared/format-playback-time";
 import { ImportMidiButton } from "./ImportMidiButton";
 import { type ImportedWork, importMidiFile } from "./import-midi-file";
+import { ReplaceWorkDialog } from "./ReplaceWorkDialog";
 import { useMidiFileDrop } from "./use-midi-file-drop";
 import { Workspace } from "./Workspace";
 
 export function App() {
   const [importedWork, setImportedWork] = useState<ImportedWork | null>(null);
+  const [workToConfirm, setWorkToConfirm] = useState<ImportedWork | null>(null);
   const [importErrorMessage, setImportErrorMessage] = useState<string | null>(null);
   const isExportAvailable = useVideoExportAvailability();
   const videoExport = useVideoExport();
-  const areShortcutsEnabled = videoExport.state === null;
+  const areShortcutsEnabled = videoExport.state === null && workToConfirm === null;
 
   async function handleMidiFile(file: File) {
-    // The export dialog covers the app, but a file can still be dropped on it.
-    if (videoExport.state) {
+    // A dialog covers the app, but a file can still be dropped on it.
+    if (videoExport.state || workToConfirm) {
       return;
     }
     try {
-      setImportedWork(await importMidiFile(file));
+      const newWork = await importMidiFile(file);
       setImportErrorMessage(null);
+      if (importedWork?.settingsEditor.hasChanges()) {
+        setWorkToConfirm(newWork);
+      } else {
+        setImportedWork(newWork);
+      }
     } catch (error) {
       setImportErrorMessage(
         error instanceof MidiImportError ? error.message : "The file could not be read.",
@@ -88,6 +95,13 @@ export function App() {
           state={videoExport.state}
           onCancel={videoExport.cancel}
           onDismiss={videoExport.dismiss}
+        />
+      )}
+      {workToConfirm && (
+        <ReplaceWorkDialog
+          fileName={workToConfirm.fileName}
+          onReplace={() => setImportedWork(workToConfirm)}
+          onClose={() => setWorkToConfirm(null)}
         />
       )}
     </div>

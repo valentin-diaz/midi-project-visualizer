@@ -1,4 +1,5 @@
 import { AlertDialog, Progress } from "radix-ui";
+import { AlertDialogWindow } from "../shared/AlertDialogWindow";
 import type { VideoExportState } from "./use-video-export";
 import { describeRemainingTime, type ExportProgress } from "./video-export-schedule";
 
@@ -18,27 +19,23 @@ export function VideoExportDialog({ state, onCancel, onDismiss }: VideoExportDia
   const isExporting = state.status === "exporting";
   return (
     <AlertDialog.Root open onOpenChange={isExporting ? onCancel : onDismiss}>
-      <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 bg-overlay" />
-        <AlertDialog.Content
-          className="fixed top-1/2 left-1/2 flex w-md max-w-[90vw] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded border border-outline bg-surface-raised p-6 text-content"
-          onEscapeKeyDown={(event) => {
-            // A stray key must not throw away a long export.
-            if (isExporting) {
-              event.preventDefault();
-            }
-          }}
-        >
-          <AlertDialog.Title className="font-semibold">{TITLES[state.status]}</AlertDialog.Title>
-          {state.status === "exporting" && <ExportProgressBar progress={state.progress} />}
-          <AlertDialog.Description className="break-words text-content-muted">
-            {describeState(state)}
-          </AlertDialog.Description>
-          <AlertDialog.Cancel className="cursor-pointer self-end rounded border border-outline px-3 py-1.5">
-            {isExporting ? "Cancel" : "Close"}
-          </AlertDialog.Cancel>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
+      <AlertDialogWindow
+        onEscapeKeyDown={(event) => {
+          // A stray key must not throw away a long export.
+          if (isExporting) {
+            event.preventDefault();
+          }
+        }}
+      >
+        <AlertDialog.Title className="font-semibold">{TITLES[state.status]}</AlertDialog.Title>
+        {state.status === "exporting" && <ExportProgressBar progress={state.progress} />}
+        <AlertDialog.Description className="break-words text-content-muted">
+          {describeState(state)}
+        </AlertDialog.Description>
+        <AlertDialog.Cancel className="cursor-pointer self-end rounded border border-outline px-3 py-1.5">
+          {isExporting ? "Cancel" : "Close"}
+        </AlertDialog.Cancel>
+      </AlertDialogWindow>
     </AlertDialog.Root>
   );
 }
