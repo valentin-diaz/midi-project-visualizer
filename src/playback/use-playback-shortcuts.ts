@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { isTypingText, usesArrowKeys } from "../shared/focused-control";
 import type { PlaybackClock } from "./playback-clock";
 import { togglePlayback } from "./toggle-playback";
 
@@ -33,8 +34,11 @@ export function usePlaybackShortcuts(clock: PlaybackClock, isEnabled: boolean) {
     }
 
     function handleKeyDown(event: KeyboardEvent) {
+      // The space bar plays the work even from a control that uses the arrows.
+      const isKeyForFocusedControl =
+        isTypingText(event.target) || (event.key !== " " && usesArrowKeys(event.target));
       const hasModifier = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
-      if (!hasModifier && runShortcut(event)) {
+      if (!isKeyForFocusedControl && !hasModifier && runShortcut(event)) {
         // Keeps the focused button or slider from also reacting to the key.
         event.preventDefault();
         event.stopPropagation();
