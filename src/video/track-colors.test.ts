@@ -5,8 +5,8 @@ import { videoTheme } from "./video-theme";
 it("starts with the first hue of the theme", () => {
   const trackColors = { firstHue: 210, hueStep: 100, saturation: 75, lightness: 62 };
 
-  expect(createTrackColor(0, trackColors)).toBe("hsl(210.000, 75%, 62%)");
-  expect(createTrackColor(2, trackColors)).toBe("hsl(50.000, 75%, 62%)");
+  expect(createTrackColor(0, trackColors)).toBe("#559ee7");
+  expect(createTrackColor(2, trackColors)).toBe("#e7cf55");
 });
 
 it("gives 100 tracks different colors", () => {
