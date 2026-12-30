@@ -1,11 +1,12 @@
-/** The whole screen: the header, the notices, the dialogs and the open project. */
+/** The whole screen: the header, the notices, the dialogs, and the open project or the list. */
 
 import { UnsupportedBrowserNotice } from "../browser-support/UnsupportedBrowserNotice";
 import { useVideoExport } from "../export/use-video-export";
 import { VideoExportDialog } from "../export/VideoExportDialog";
 import { useVideoExportAvailability } from "../export/video-export-availability";
+import { ProjectList } from "../project-list/ProjectList";
 import { UndoRedoButtons } from "../project-settings/UndoRedoButtons";
-import { formatPlaybackTime } from "../shared/format-playback-time";
+import { describeWorkSize } from "../shared/describe-work-size";
 import { ImportMidiButton } from "./ImportMidiButton";
 import type { OpenProject } from "./open-project";
 import { useMidiFileDrop } from "./use-midi-file-drop";
@@ -17,7 +18,14 @@ export function App() {
   const videoExport = useVideoExport();
   // A dialog covers the app, but a file can still be dropped on it.
   const isDialogOpen = videoExport.state !== null;
-  const { openProject, errorMessage, importMidiFile } = useOpenProject(isDialogOpen);
+  const {
+    openProject,
+    errorMessage,
+    setErrorMessage,
+    importMidiFile,
+    openStoredProject,
+    goToProjectList,
+  } = useOpenProject(isDialogOpen);
 
   useMidiFileDrop(importMidiFile);
 
@@ -31,6 +39,16 @@ export function App() {
       <header className="flex items-center gap-4 border-b border-outline px-4 py-3">
         <h1 className="shrink-0 font-semibold">MIDI Project Visualizer</h1>
         <ImportMidiButton onFileSelected={importMidiFile} />
+        {openProject && (
+          <button
+            type="button"
+            // As in UndoRedoButtons, less padding makes up for the border.
+            className="shrink-0 cursor-pointer rounded border border-outline px-3 py-1.25"
+            onClick={goToProjectList}
+          >
+            Projects
+          </button>
+        )}
         {openProject && <ProjectSummary project={openProject} />}
         {openProject && (
           <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -66,7 +84,7 @@ export function App() {
         {openProject ? (
           <Workspace project={openProject} areShortcutsEnabled={!isDialogOpen} />
         ) : (
-          <p className="m-auto text-content-muted">Import a MIDI file, or drop it here.</p>
+          <ProjectList onOpen={openStoredProject} onErrorChange={setErrorMessage} />
         )}
       </main>
       {videoExport.state && (
@@ -82,11 +100,9 @@ export function App() {
 
 function ProjectSummary({ project }: { project: OpenProject }) {
   const { name, work } = project;
-  const trackCount = work.tracks.length;
-  const trackCountText = trackCount === 1 ? "1 track" : `${trackCount} tracks`;
   return (
     <p className="truncate text-content-muted">
-      {`${name} · ${trackCountText} · ${formatPlaybackTime(work.durationSeconds)}`}
+      {`${name} · ${describeWorkSize(work.tracks.length, work.durationSeconds)}`}
     </p>
   );
 }

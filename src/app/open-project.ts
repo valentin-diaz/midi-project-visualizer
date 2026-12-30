@@ -1,19 +1,21 @@
 /**
  * Builds the project shown on the screen: the work, its settings, its playback position
- * and its automatic saving. The app uses it to import a MIDI file and to close a project.
+ * and its automatic saving. The app uses it to import a MIDI file, and to open and close
+ * projects.
  */
 
 import { isMidiFileIncomplete } from "../midi/is-midi-file-incomplete";
 import type { MusicalWork } from "../midi/musical-work";
 import { readMusicalWork } from "../midi/read-musical-work";
 import { PlaybackClock } from "../playback/playback-clock";
+import { completeProjectSettings } from "../project-settings/complete-project-settings";
 import { createDefaultProjectSettings } from "../project-settings/create-default-project-settings";
 import type { ProjectSettings } from "../project-settings/project-settings";
 import { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
 import { createProjectName } from "../project-storage/create-project-name";
 import { ProjectAutosave } from "../project-storage/project-autosave";
 import { reserveProject } from "../project-storage/project-reservation";
-import { saveProject } from "../project-storage/project-storage";
+import { readProject, saveProject } from "../project-storage/project-storage";
 import { videoTheme } from "../video/video-theme";
 
 export interface OpenProject {
@@ -50,6 +52,38 @@ export async function createProject(file: File): Promise<OpenProject> {
     isIncomplete: isMidiFileIncomplete(fileBytes),
     releaseProject: await reserveProject(id),
   };
+}
+
+/** Fails with a ProjectInUseError when another tab has the project open. */
+export async function openStoredProject(id: string): Promise<OpenProject> {
+  const releaseProject = await reserveProject(id);
+  try {
+    const { project, midiFile } = await readProject(id);
+    const fileBytes = new Uint8Array(await midiFile.arrayBuffer());
+    const work = readMusicalWork(fileBytes);
+    const settings = completeProjectSettings(
+      project.settings,
+      createDefaultProjectSettings(work, videoTheme),
+    );
+    const settingsEditor = new ProjectSettingsEditor(settings);
+    return {
+      id,
+      name: project.name,
+      work,
+      clock: new PlaybackClock(work.durationSeconds),
+      settingsEditor,
+      autosave: new ProjectAutosave({
+        editor: settingsEditor,
+        savedSettings: settings,
+        saveSettings: createSettingsSaver(id, project.name, work, null),
+      }),
+      isIncomplete: isMidiFileIncomplete(fileBytes),
+      releaseProject,
+    };
+  } catch (error) {
+    releaseProject();
+    throw error;
+  }
 }
 
 export function closeProject(project: OpenProject) {

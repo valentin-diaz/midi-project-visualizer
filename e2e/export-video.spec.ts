@@ -296,6 +296,36 @@ test("ignores a second click while the file is being chosen", async ({ page }) =
     .toBe(2);
 });
 
+test("suggests the current name of the project for the video", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) => {
+        Object.assign(window, { suggestedName });
+        throw new DOMException("The user closed the window.", "AbortError");
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByLabel("MIDI file").setInputFiles({
+    name: "duet.mid",
+    mimeType: "audio/midi",
+    buffer: Buffer.from(createWorkBytes(10)),
+  });
+  await page.getByRole("button", { name: "Projects" }).click();
+  await page.getByRole("textbox", { name: "Name of duet" }).fill("Quartet: I/II?");
+  await page.keyboard.press("Enter");
+
+  await page.getByRole("button", { name: "Open Quartet: I/II?" }).click();
+  await expect(page.getByText("Quartet: I/II? · 2 tracks · 0:10")).toBeVisible();
+  await page.getByRole("button", { name: "Export video" }).click();
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { suggestedName?: string }).suggestedName),
+    )
+    .toBe("Quartet- I-II-.mp4");
+});
+
 test("exports the colors, opacities and hidden tracks of the preview", async ({ page }) => {
   await openWork(page, 6);
   await page.getByLabel("Color of Track from 72").fill("#ff0000");

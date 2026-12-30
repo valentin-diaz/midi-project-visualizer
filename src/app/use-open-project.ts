@@ -5,7 +5,8 @@
 
 import { useRef, useState } from "react";
 import { MidiImportError } from "../midi/read-musical-work";
-import { closeProject, createProject, type OpenProject } from "./open-project";
+import { describeProjectFailure } from "../project-storage/project-reservation";
+import { closeProject, createProject, type OpenProject, openStoredProject } from "./open-project";
 
 /** While it is blocked, for example by an export, requests to change the project do nothing. */
 export function useOpenProject(isBlocked: boolean) {
@@ -44,13 +45,25 @@ export function useOpenProject(isBlocked: boolean) {
   }
 
   return {
-    /** Null while there is none. */
+    /** Null while the project list is shown. */
     openProject,
     errorMessage,
+    setErrorMessage,
     importMidiFile: (file: File) => changeProject(() => createProject(file), describeImportError),
+    openStoredProject: (projectId: string) =>
+      changeProject(() => openStoredProject(projectId), describeOpenError),
+    goToProjectList: () => changeProject(async () => null, describeOpenError),
   };
 }
 
 function describeImportError(error: unknown): string {
   return error instanceof MidiImportError ? error.message : "The file could not be read.";
+}
+
+function describeOpenError(error: unknown): string {
+  console.error(error);
+  return describeProjectFailure(
+    error,
+    "This project can't be opened. It was not deleted, and your other projects are not affected.",
+  );
 }
