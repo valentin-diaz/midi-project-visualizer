@@ -465,6 +465,35 @@ test("saves the whole project later when only its file didn't fit", async ({ pag
   await openProject(page, "duet");
 });
 
+test("saves the whole project again when the browser's data was cleared", async ({
+  page,
+  context,
+}) => {
+  const browserSession = await context.newCDPSession(page);
+  async function clearSavedProjects() {
+    await browserSession.send("Storage.clearDataForOrigin", {
+      origin: new URL(page.url()).origin,
+      storageTypes: "indexeddb",
+    });
+  }
+  await importDuet(page, "duet");
+  // The first save must finish before its data is cleared.
+  await page.waitForTimeout(500);
+
+  await clearSavedProjects();
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  await goToProjectList(page);
+  await openProject(page, "duet");
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+
+  // The project was read from the browser this time, not imported.
+  await clearSavedProjects();
+  await page.getByRole("button", { name: "Hide Violins" }).click();
+  await goToProjectList(page);
+  await openProject(page, "duet");
+  await expect(page.getByRole("button", { name: "Show Violins" })).toBeVisible();
+});
+
 test("changes nothing behind the question, and leaving loses only what was not saved", async ({
   page,
 }) => {

@@ -22,6 +22,13 @@ export async function saveProject(project: StoredProject, newMidiFile: Blob | nu
   }
 }
 
+/** False when the project was never saved, or the user cleared the browser's data. */
+export async function isMidiFileSaved(projectId: string): Promise<boolean> {
+  // Counts, because reading the file could be slow.
+  const count = await projectFiles.where("[projectId+kind]").equals([projectId, "midi"]).count();
+  return count > 0;
+}
+
 /** The last changed goes first. */
 export function listProjects(): Promise<StoredProject[]> {
   return projects.orderBy("lastChangedAt").reverse().toArray();

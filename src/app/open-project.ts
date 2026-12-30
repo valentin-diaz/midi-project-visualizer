@@ -15,7 +15,7 @@ import { ProjectSettingsEditor } from "../project-settings/project-settings-edit
 import { createProjectName } from "../project-storage/create-project-name";
 import { ProjectAutosave } from "../project-storage/project-autosave";
 import { reserveProject } from "../project-storage/project-reservation";
-import { readProject, saveProject } from "../project-storage/project-storage";
+import { isMidiFileSaved, readProject, saveProject } from "../project-storage/project-storage";
 import { videoTheme } from "../video/video-theme";
 
 export interface OpenProject {
@@ -47,7 +47,7 @@ export async function createProject(file: File): Promise<OpenProject> {
     autosave: new ProjectAutosave({
       editor: settingsEditor,
       savedSettings: null,
-      saveSettings: createSettingsSaver(id, name, work, new Blob([fileBytes])),
+      saveSettings: createSettingsSaver(id, name, work, fileBytes, false),
     }),
     isIncomplete: isMidiFileIncomplete(fileBytes),
     releaseProject: await reserveProject(id),
@@ -75,7 +75,7 @@ export async function openStoredProject(id: string): Promise<OpenProject> {
       autosave: new ProjectAutosave({
         editor: settingsEditor,
         savedSettings: settings,
-        saveSettings: createSettingsSaver(id, project.name, work, null),
+        saveSettings: createSettingsSaver(id, project.name, work, fileBytes, true),
       }),
       isIncomplete: isMidiFileIncomplete(fileBytes),
       releaseProject,
@@ -91,21 +91,25 @@ export function closeProject(project: OpenProject) {
   project.releaseProject();
 }
 
-/** `newMidiFile` is saved with the first settings, and null when it already was. */
 function createSettingsSaver(
   id: string,
   name: string,
   { tracks, durationSeconds }: MusicalWork,
-  newMidiFile: Blob | null,
+  fileBytes: Uint8Array<ArrayBuffer>,
+  isAlreadySaved: boolean,
 ) {
-  let unsavedMidiFile = newMidiFile;
+  // A copy in memory: a file read from the browser is lost if the user clears its data.
+  const midiFile = new Blob([fileBytes]);
+  let isFirstSave = !isAlreadySaved;
   return async (settings: ProjectSettings) => {
     const trackCount = tracks.length;
     const lastChangedAt = Date.now();
-    await saveProject(
-      { id, name, lastChangedAt, trackCount, durationSeconds, settings },
-      unsavedMidiFile,
-    );
-    unsavedMidiFile = null;
+    const project = { id, name, lastChangedAt, trackCount, durationSeconds, settings };
+    await saveProject(project, isFirstSave ? midiFile : null);
+    isFirstSave = false;
+    // Checked after saving: a tab that is closing may only have time for one quick write.
+    if (!(await isMidiFileSaved(id))) {
+      await saveProject(project, midiFile);
+    }
   };
 }
