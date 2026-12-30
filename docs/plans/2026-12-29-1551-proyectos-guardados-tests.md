@@ -301,6 +301,7 @@
 1. Abrir la app.
 2. Importar el dúo como `duet` y pulsar «Hide Cellos».
 **Expected:** tras 1, se lee «The saved projects could not be read.» Tras 2, el proyecto está abierto, se ve «Show Cellos» y la alerta «Something went wrong, so your last changes are not saved.», con «Try again».
+**Nota:** con el código inicial del plan, tras 1 la pantalla quedaba vacía. Plan corregido el 2026-12-30.
 
 ## Invariants
 

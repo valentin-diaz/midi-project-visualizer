@@ -93,6 +93,42 @@ async function dropDuet(page: Page, fileName: string) {
   await page.dispatchEvent("main", "drop", { dataTransfer });
 }
 
+/** Makes every save fail as if the disk were full, or work again. */
+async function setStorageFull(page: Page, isStorageFull: boolean) {
+  await page.evaluate((isFull) => {
+    const storePrototype = IDBObjectStore.prototype as IDBObjectStore & {
+      originalPut?: IDBObjectStore["put"];
+    };
+    storePrototype.originalPut ??= storePrototype.put;
+    storePrototype.put = isFull
+      ? () => {
+          throw new DOMException("No space left.", "QuotaExceededError");
+        }
+      : storePrototype.originalPut;
+  }, isStorageFull);
+}
+
+/** Makes only some saves fail as if there were no space. `setStorageFull` ends it. */
+async function failSomeSaves(page: Page, tableName: string, projectName?: string) {
+  await page.evaluate(
+    ({ failingTable, failingProject }) => {
+      const storePrototype = IDBObjectStore.prototype as IDBObjectStore & {
+        originalPut?: IDBObjectStore["put"];
+      };
+      storePrototype.originalPut ??= storePrototype.put;
+      const originalPut = storePrototype.originalPut;
+      storePrototype.put = function (...putArguments) {
+        const isFailingProject = !failingProject || putArguments[0].name === failingProject;
+        if (this.name === failingTable && isFailingProject) {
+          throw new DOMException("No space left.", "QuotaExceededError");
+        }
+        return originalPut.apply(this, putArguments);
+      };
+    },
+    { failingTable: tableName, failingProject: projectName },
+  );
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(EMPTY_LIST_TEXT)).toBeVisible();
@@ -352,4 +388,160 @@ test("deletes a project that could not be opened", async ({ page }) => {
 
   await expect(page.getByText(EMPTY_LIST_TEXT)).toBeVisible();
   await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("warns when there is no space, and asks before losing changes", async ({ page }) => {
+  const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  const notice = page.getByRole("alert").filter({ hasText: "There is no space left" });
+  await importDuet(page, "duet");
+  // The first save must finish before the disk is full.
+  await page.waitForTimeout(500);
+  await setStorageFull(page, true);
+
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  await expect(notice).toBeVisible();
+  await page.getByRole("button", { name: "Hide Violins" }).click();
+  await expect(page.getByRole("button", { name: "Show Violins" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Projects" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+
+  const leaveQuestion = page.waitForEvent("dialog");
+  await page.evaluate(() => {
+    setTimeout(() => window.location.reload(), 0);
+  });
+  const browserDialog = await leaveQuestion;
+  expect(browserDialog.type()).toBe("beforeunload");
+  await browserDialog.dismiss();
+
+  await setStorageFull(page, false);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(notice).toBeHidden();
+  await goToProjectList(page);
+  await openProject(page, "duet");
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+});
+
+test("opens a work that doesn't fit, and leaves no trace of a canceled import", async ({
+  page,
+}) => {
+  const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  await setStorageFull(page, true);
+  await importDuet(page, "unsaved");
+  await expect(page.getByRole("alert")).toContainText("There is no space left");
+
+  await page.getByLabel("MIDI file").setInputFiles({
+    name: "canceled.mid",
+    mimeType: "audio/midi",
+    buffer: Buffer.from(DUET_BYTES),
+  });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("unsaved · 2 tracks · 0:10")).toBeVisible();
+
+  await page.getByRole("button", { name: "Projects" }).click();
+  await dialog.getByRole("button", { name: "Leave without saving" }).click();
+  await expect(page.getByText(EMPTY_LIST_TEXT)).toBeVisible();
+});
+
+test("saves the whole project later when only its file didn't fit", async ({ page, context }) => {
+  const notice = page.getByRole("alert").filter({ hasText: "There is no space left" });
+  await failSomeSaves(page, "projectFiles");
+  await importDuet(page, "duet");
+  await expect(notice).toBeVisible();
+
+  // Without its file, the project could not be opened, so no list must show it.
+  const otherPage = await context.newPage();
+  await otherPage.goto("/");
+  await expect(otherPage.getByText(EMPTY_LIST_TEXT)).toBeVisible();
+
+  await setStorageFull(page, false);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(notice).toBeHidden();
+  await expectProjectNames(otherPage, ["duet"]);
+
+  await goToProjectList(page);
+  await openProject(page, "duet");
+});
+
+test("changes nothing behind the question, and leaving loses only what was not saved", async ({
+  page,
+}) => {
+  const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  await importDuet(page, "duet");
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  // Longer than the delay of the automatic saving.
+  await page.waitForTimeout(1000);
+  await setStorageFull(page, true);
+  await page.getByRole("button", { name: "Hide Violins" }).click();
+  await expect(page.getByRole("alert")).toContainText("There is no space left");
+  await page.getByRole("button", { name: "Projects" }).click();
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ArrowRight");
+  await dropDuet(page, "dropped.mid");
+  // Gives an import or a jump the chance to happen, if it were not blocked.
+  await page.waitForTimeout(500);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("The last changes to duet could not be saved");
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("duet · 2 tracks · 0:10")).toBeVisible();
+  await expect(page.getByText("0:00 / 0:10")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show Violins" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Projects" }).click();
+  await dialog.getByRole("button", { name: "Leave without saving" }).click();
+  await openProject(page, "duet");
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide Violins" })).toBeVisible();
+});
+
+test("doesn't save a canceled import, even when it would fit", async ({ page }) => {
+  const notice = page.getByRole("alert").filter({ hasText: "There is no space left" });
+  await importDuet(page, "duet");
+  // The first save must finish before the next ones fail.
+  await page.waitForTimeout(500);
+  await failSomeSaves(page, "projects", "duet");
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  await expect(notice).toBeVisible();
+
+  await page.getByLabel("MIDI file").setInputFiles({
+    name: "canceled.mid",
+    mimeType: "audio/midi",
+    buffer: Buffer.from(DUET_BYTES),
+  });
+  await page
+    .getByRole("alertdialog", { name: "Leave without saving?" })
+    .getByRole("button", { name: "Cancel" })
+    .click();
+
+  await setStorageFull(page, false);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(notice).toBeHidden();
+  await goToProjectList(page);
+  await expectProjectNames(page, ["duet"]);
+});
+
+test("lets the user work when the browser can't open the database", async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException("Blocked.", "InvalidStateError");
+    };
+  });
+  await page.reload();
+  await expect(page.getByText("The saved projects could not be read.")).toBeVisible();
+
+  await importDuet(page, "duet");
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText(
+    "Something went wrong, so your last changes are not saved.",
+  );
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });

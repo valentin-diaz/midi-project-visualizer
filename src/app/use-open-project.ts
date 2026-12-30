@@ -12,6 +12,10 @@ import { closeProject, createProject, type OpenProject, openStoredProject } from
 export function useOpenProject(isBlocked: boolean) {
   const [openProject, setOpenProject] = useState<OpenProject | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  /** What to show if the user accepts losing changes. Its project is null for the list. */
+  const [leaveRequest, setLeaveRequest] = useState<{ nextProject: OpenProject | null } | null>(
+    null,
+  );
   const isChangingRef = useRef(false);
 
   function showProject(nextProject: OpenProject | null) {
@@ -28,15 +32,18 @@ export function useOpenProject(isBlocked: boolean) {
     describeError: (error: unknown) => string,
   ) {
     // Two changes at once, as on a double click, would leave one project open and unseen.
-    if (isBlocked || isChangingRef.current) {
+    if (isBlocked || leaveRequest || isChangingRef.current) {
       return;
     }
     isChangingRef.current = true;
     try {
       const nextProject = await loadNextProject();
       setErrorMessage(null);
-      await openProject?.autosave.saveNow();
-      showProject(nextProject);
+      if (openProject && !(await openProject.autosave.saveNow())) {
+        setLeaveRequest({ nextProject });
+      } else {
+        showProject(nextProject);
+      }
     } catch (error) {
       setErrorMessage(describeError(error));
     } finally {
@@ -44,11 +51,29 @@ export function useOpenProject(isBlocked: boolean) {
     }
   }
 
+  function leaveWithoutSaving() {
+    if (leaveRequest) {
+      setLeaveRequest(null);
+      showProject(leaveRequest.nextProject);
+    }
+  }
+
+  function stayInProject() {
+    if (leaveRequest?.nextProject) {
+      closeProject(leaveRequest.nextProject);
+    }
+    setLeaveRequest(null);
+  }
+
   return {
     /** Null while the project list is shown. */
     openProject,
     errorMessage,
     setErrorMessage,
+    /** Whether to ask the user, because leaving the project would lose changes. */
+    isLeaveQuestionOpen: leaveRequest !== null,
+    leaveWithoutSaving,
+    stayInProject,
     importMidiFile: (file: File) => changeProject(() => createProject(file), describeImportError),
     openStoredProject: (projectId: string) =>
       changeProject(() => openStoredProject(projectId), describeOpenError),

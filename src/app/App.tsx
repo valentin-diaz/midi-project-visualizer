@@ -6,6 +6,8 @@ import { VideoExportDialog } from "../export/VideoExportDialog";
 import { useVideoExportAvailability } from "../export/video-export-availability";
 import { ProjectList } from "../project-list/ProjectList";
 import { UndoRedoButtons } from "../project-settings/UndoRedoButtons";
+import { SaveFailureNotice } from "../project-storage/SaveFailureNotice";
+import { ConfirmationDialog } from "../shared/ConfirmationDialog";
 import { describeWorkSize } from "../shared/describe-work-size";
 import { ImportMidiButton } from "./ImportMidiButton";
 import type { OpenProject } from "./open-project";
@@ -17,15 +19,18 @@ export function App() {
   const isExportAvailable = useVideoExportAvailability();
   const videoExport = useVideoExport();
   // A dialog covers the app, but a file can still be dropped on it.
-  const isDialogOpen = videoExport.state !== null;
+  const isExportDialogOpen = videoExport.state !== null;
   const {
     openProject,
     errorMessage,
     setErrorMessage,
+    isLeaveQuestionOpen,
+    leaveWithoutSaving,
+    stayInProject,
     importMidiFile,
     openStoredProject,
     goToProjectList,
-  } = useOpenProject(isDialogOpen);
+  } = useOpenProject(isExportDialogOpen);
 
   useMidiFileDrop(importMidiFile);
 
@@ -75,6 +80,7 @@ export function App() {
           {errorMessage}
         </p>
       )}
+      {openProject && <SaveFailureNotice autosave={openProject.autosave} />}
       {openProject?.isIncomplete && (
         <p role="status" className="bg-warning-surface px-4 py-2 text-warning-content">
           This MIDI file is incomplete. Some notes may be missing.
@@ -82,7 +88,10 @@ export function App() {
       )}
       <main className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {openProject ? (
-          <Workspace project={openProject} areShortcutsEnabled={!isDialogOpen} />
+          <Workspace
+            project={openProject}
+            areShortcutsEnabled={!isExportDialogOpen && !isLeaveQuestionOpen}
+          />
         ) : (
           <ProjectList onOpen={openStoredProject} onErrorChange={setErrorMessage} />
         )}
@@ -92,6 +101,15 @@ export function App() {
           state={videoExport.state}
           onCancel={videoExport.cancel}
           onDismiss={videoExport.dismiss}
+        />
+      )}
+      {openProject && isLeaveQuestionOpen && (
+        <ConfirmationDialog
+          title="Leave without saving?"
+          description={`The last changes to ${openProject.name} could not be saved, and will be lost.`}
+          confirmLabel="Leave without saving"
+          onConfirm={leaveWithoutSaving}
+          onCancel={stayInProject}
         />
       )}
     </div>

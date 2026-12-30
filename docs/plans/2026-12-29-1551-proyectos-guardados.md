@@ -46,6 +46,10 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 4.
 - **Al renombrar o eliminar, el aviso nombra el proyecto**, porque puede llegar cuando ya se abrió otro: «busy could not be renamed. It is open in another tab.» (2026-12-29, test plan)
 - **Soltar un MIDI con «Delete this project?» abierto lo importa.** La pregunta desaparece y no se elimina nada. (2026-12-29, test plan)
 
+**Precisiones de la implementación:**
+
+- **La lista abre la base de datos de forma explícita**, para mostrar «The saved projects could not be read.» cuando el navegador no puede abrirla. (2026-12-30, while implementing step 6)
+
 ## Approach
 
 De adentro hacia afuera. Primero, que los ajustes se puedan completar y observar (1). Luego, guardar y leer proyectos (2), y decidir cuándo se guarda (3). Con eso, la app crea proyectos al importar (4), muestra la lista (5) y maneja los fallos (6).
@@ -95,7 +99,7 @@ Dos carpetas nuevas: `src/project-storage/`, la única que conoce Dexie, y `src/
 | `src/track-panel/TrackRow.tsx` | Modified | 5 | Usa `NameInput` |
 | `src/shared/ConfirmationDialog.tsx` | New | 5 | Diálogo de confirmación |
 | `src/shared/describe-work-size.ts` y su prueba | New | 5 | «2 tracks · 0:10» |
-| `src/project-storage/use-stored-projects.ts` | New | 5 | La lista, siempre al día |
+| `src/project-storage/use-stored-projects.ts` | New en 5, Modified en 6 | 5, 6 | La lista, siempre al día; en 6, el arreglo de la base que no abre |
 | `src/project-list/ProjectList.tsx`, `ProjectRow.tsx` | New | 5 | Pantalla de la lista |
 | `AGENTS.md` | Modified | 2, 5 | Carpetas y convenciones |
 | `e2e/saved-projects.spec.ts` | New en 5, Modified en 6 | 5, 6 | Recorridos, con los del plan de pruebas |
@@ -1627,7 +1631,7 @@ it.each([
 
 import { liveQuery } from "dexie";
 import { useEffect, useState } from "react";
-import type { StoredProject } from "./project-database";
+import { projectDatabase, type StoredProject } from "./project-database";
 import { listProjects } from "./project-storage";
 
 export type StoredProjectsState =
@@ -1639,13 +1643,17 @@ export function useStoredProjects(): StoredProjectsState {
   const [state, setState] = useState<StoredProjectsState>({ status: "loading" });
 
   useEffect(() => {
+    function handleError(error: unknown) {
+      console.error(error);
+      setState({ status: "failed" });
+    }
+
+    // The query below stays silent when the database can't be opened.
+    projectDatabase.open().catch(handleError);
     // Dexie repeats the query when its result changes, even from another tab.
     const subscription = liveQuery(listProjects).subscribe({
       next: (projects) => setState({ status: "ready", projects }),
-      error: (error) => {
-        console.error(error);
-        setState({ status: "failed" });
-      },
+      error: handleError,
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -2191,6 +2199,8 @@ test("explains that a project can't be opened, and opens the others", async ({ p
 **Por qué el botón «Projects» va después de «Import MIDI».** Aparece solo con un proyecto abierto. Delante, movería el botón de importar al abrir, algo que un recorrido existente prohíbe.
 
 **`liveQuery`** repite la consulta cuando cambian los datos que leyó, aunque los cambie otra pestaña. Está en el propio Dexie, así que no hace falta su paquete para React.
+
+**La trampa:** si la base de datos no se puede abrir, la consulta falla con `DatabaseClosedError`, y `liveQuery` ignora ese error. La lista quedaría vacía y sin explicación. Por eso se llama antes a `projectDatabase.open()`, que sí informa del fallo y vuelve a intentarlo cada vez que se muestra la lista. (Corregido el 2026-12-30: se detectó en el paso 6, con T18, y el arreglo va en su commit.)
 
 **La trampa:** en `ConfirmationDialog`, `AlertDialog.Action` cierra el diálogo y dispara `onOpenChange`, igual que «Cancel». Confirmar llamaría a las dos funciones. Un botón normal evita eso.
 
