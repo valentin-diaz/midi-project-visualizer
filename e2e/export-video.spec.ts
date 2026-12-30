@@ -1,3 +1,5 @@
+/** Browser journeys for exporting a video. They need real Chrome, which can encode it. */
+
 import { expect, type Page, test } from "@playwright/test";
 import {
   createMidiFileBytes,
@@ -235,7 +237,7 @@ test("blocks the app while exporting, and asks before leaving", async ({ page })
 
   await expect(page.getByRole("alertdialog", { name: "Exporting video" })).toBeVisible();
   await expect(page.getByText("0:00 / 2:00")).toBeVisible();
-  await expect(page.getByText("steady.mid · 2 tracks · 2:00")).toBeVisible();
+  await expect(page.getByText("steady · 2 tracks · 2:00")).toBeVisible();
 
   const leaveQuestion = page.waitForEvent("dialog");
   await page.evaluate(() => {

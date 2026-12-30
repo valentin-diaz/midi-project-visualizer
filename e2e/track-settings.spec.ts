@@ -1,3 +1,5 @@
+/** Browser journeys for changing the look of each track, with undo and redo. */
+
 import { expect, type Page, test } from "@playwright/test";
 import {
   createMidiFileBytes,
@@ -34,7 +36,7 @@ function getOpacitySlider(page: Page, trackName: string) {
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await importDuet(page, "duet.mid");
-  await expect(page.getByText("duet.mid · 2 tracks · 0:10")).toBeVisible();
+  await expect(page.getByText("duet · 2 tracks · 0:10")).toBeVisible();
 });
 
 test("shows a new color and opacity in the preview", async ({ page }) => {
@@ -219,27 +221,12 @@ test("undoes the text, not the settings, while writing a name", async ({ page })
   await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
 });
 
-test("asks before replacing a work with changes", async ({ page }) => {
-  const dialog = page.getByRole("alertdialog", { name: "Replace the current work?" });
+test("starts another work with its own settings and history", async ({ page }) => {
   await page.getByRole("button", { name: "Hide Violins" }).click();
 
   await importDuet(page, "other.mid");
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press("ControlOrMeta+z");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByText("duet.mid · 2 tracks · 0:10")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Show Violins" })).toBeVisible();
 
-  await importDuet(page, "other.mid");
-  await dialog.getByRole("button", { name: "Replace" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByText("other.mid · 2 tracks · 0:10")).toBeVisible();
+  await expect(page.getByText("other · 2 tracks · 0:10")).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide Violins" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
-
-  // Nothing has changed in the new work, so there is nothing to lose.
-  await importDuet(page, "third.mid");
-  await expect(page.getByText("third.mid · 2 tracks · 0:10")).toBeVisible();
-  await expect(dialog).toBeHidden();
 });

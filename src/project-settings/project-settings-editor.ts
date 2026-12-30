@@ -36,10 +36,6 @@ export class ProjectSettingsEditor {
     return this.store.subscribe(onChange);
   }
 
-  hasChanges(): boolean {
-    return !haveSameContent(this.getSettings(), this.store.getInitialState());
-  }
-
   /** Makes a change that is undone in one step. */
   apply(change: SettingsChange) {
     this.finishContinuousChange();

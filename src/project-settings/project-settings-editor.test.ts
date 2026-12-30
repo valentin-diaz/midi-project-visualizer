@@ -110,14 +110,4 @@ describe("ProjectSettingsEditor", () => {
 
     expect(seenOpacities).toEqual([80, 100]);
   });
-
-  it("knows whether the settings differ from the initial ones", () => {
-    expect(editor.hasChanges()).toBe(false);
-
-    editor.apply(setOpacity(50));
-    expect(editor.hasChanges()).toBe(true);
-
-    editor.undo();
-    expect(editor.hasChanges()).toBe(false);
-  });
 });
