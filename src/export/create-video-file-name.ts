@@ -1,4 +1,6 @@
-/** Suggests a video name from the MIDI's, for example "quartet.mid" as "quartet.mp4". */
-export function createVideoFileName(midiFileName: string): string {
-  return `${midiFileName.replace(/\.midi?$/i, "")}.mp4`;
+/** Suggests the name of the exported video, so the user doesn't have to type one. */
+
+export function createVideoFileName(projectName: string): string {
+  // Windows doesn't allow these characters in file names.
+  return `${projectName.replace(/[\\/:*?"<>|]/g, "-")}.mp4`;
 }

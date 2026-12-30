@@ -1,3 +1,5 @@
+/** Checks that every change of the settings can be undone, redone and watched. */
+
 import { beforeEach, describe, expect, it } from "vitest";
 import { changeTrack, type ProjectSettings } from "./project-settings";
 import { ProjectSettingsEditor } from "./project-settings-editor";
@@ -97,13 +99,15 @@ describe("ProjectSettingsEditor", () => {
     expect(countUndoSteps()).toBe(0);
   });
 
-  it("knows whether the settings differ from the initial ones", () => {
-    expect(editor.hasChanges()).toBe(false);
+  it("tells about every change until asked to stop", () => {
+    const seenOpacities: number[] = [];
+    const stop = editor.subscribe(() => seenOpacities.push(getOpacity()));
 
-    editor.apply(setOpacity(50));
-    expect(editor.hasChanges()).toBe(true);
-
+    editor.apply(setOpacity(80));
     editor.undo();
-    expect(editor.hasChanges()).toBe(false);
+    stop();
+    editor.apply(setOpacity(30));
+
+    expect(seenOpacities).toEqual([80, 100]);
   });
 });

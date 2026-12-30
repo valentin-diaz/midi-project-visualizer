@@ -1,3 +1,5 @@
+/** One track of the track panel, with the controls that change its look. */
+
 import { memo } from "react";
 import {
   changeTrack,
@@ -5,8 +7,8 @@ import {
   type TrackSettings,
 } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
+import { NameInput } from "../shared/NameInput";
 import { TrackColorInput } from "./TrackColorInput";
-import { TrackNameInput } from "./TrackNameInput";
 import { TrackOpacitySlider } from "./TrackOpacitySlider";
 
 const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
@@ -52,9 +54,9 @@ export const TrackRow = memo(function TrackRow({
           onColorChange={(newColor) => changeContinuously({ color: newColor })}
           onColorChangeEnd={finishChange}
         />
-        <TrackNameInput
-          visibleName={visibleName}
-          defaultName={defaultName}
+        <NameInput
+          name={visibleName}
+          nameWhenEmpty={defaultName}
           onRename={(newName) => changeInOneStep({ visibleName: newName })}
         />
         <button

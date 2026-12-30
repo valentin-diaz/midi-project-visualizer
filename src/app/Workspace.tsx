@@ -1,22 +1,25 @@
+/** The screen of an open project: the preview, the playback controls and the track panel. */
+
 import { FrameTimingOverlay, isFrameTimingRequested } from "../frame-timing/FrameTimingOverlay";
 import { PlaybackControls } from "../playback/PlaybackControls";
 import { useProjectSettings } from "../project-settings/use-project-settings";
 import { useUndoShortcuts } from "../project-settings/use-undo-shortcuts";
+import { useSaveBeforeLeaving } from "../project-storage/use-save-before-leaving";
 import { TrackPanel } from "../track-panel/TrackPanel";
 import { PianoRollPreview } from "../video/PianoRollPreview";
-import type { ImportedWork } from "./import-midi-file";
+import type { OpenProject } from "./open-project";
 
 interface WorkspaceProps {
-  importedWork: ImportedWork;
+  project: OpenProject;
   /** Shortcuts listen to the whole window, so a dialog on top must turn them off. */
   areShortcutsEnabled: boolean;
 }
 
-/** Everything that can be done with an imported work: watch it, play it and change it. */
-export function Workspace({ importedWork, areShortcutsEnabled }: WorkspaceProps) {
-  const { importId, work, clock, settingsEditor } = importedWork;
+export function Workspace({ project, areShortcutsEnabled }: WorkspaceProps) {
+  const { id, work, clock, settingsEditor, autosave } = project;
   const { tracks } = useProjectSettings(settingsEditor);
   useUndoShortcuts(settingsEditor, areShortcutsEnabled);
+  useSaveBeforeLeaving(autosave);
   return (
     <div className="flex min-h-0 flex-1 gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -28,7 +31,7 @@ export function Workspace({ importedWork, areShortcutsEnabled }: WorkspaceProps)
         <PlaybackControls clock={clock} areShortcutsEnabled={areShortcutsEnabled} />
         {isFrameTimingRequested() && <FrameTimingOverlay clock={clock} />}
       </div>
-      <TrackPanel key={importId} work={work} editor={settingsEditor} />
+      <TrackPanel key={id} work={work} editor={settingsEditor} />
     </div>
   );
 }

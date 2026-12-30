@@ -1,3 +1,5 @@
+/** Runs a video export and tells its progress and result. The export button and dialog use it. */
+
 import { useEffect, useRef, useState } from "react";
 import type { MusicalWork } from "../midi/musical-work";
 import type { ProjectSettings } from "../project-settings/project-settings";
@@ -35,14 +37,14 @@ export function useVideoExport() {
     return () => window.removeEventListener("beforeunload", askBeforeLeaving);
   }, [isExporting]);
 
-  async function start(work: MusicalWork, settings: ProjectSettings, midiFileName: string) {
+  async function start(work: MusicalWork, settings: ProjectSettings, projectName: string) {
     // The button stays clickable while "Save as" is open, for example on a double click.
     if (hasStartedRef.current) {
       return;
     }
     hasStartedRef.current = true;
     try {
-      const outputFile = await chooseVideoFile(createVideoFileName(midiFileName));
+      const outputFile = await chooseVideoFile(createVideoFileName(projectName));
       if (!outputFile) {
         return;
       }

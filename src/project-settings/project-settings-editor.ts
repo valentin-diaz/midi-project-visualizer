@@ -1,3 +1,8 @@
+/**
+ * Holds the settings of the open project and their undo history. The track panel, the
+ * undo buttons and the shortcuts change them here, and the automatic saving watches them.
+ */
+
 import { temporal } from "zundo";
 import { createStore } from "zustand";
 import type { ProjectSettings } from "./project-settings";
@@ -26,8 +31,9 @@ export class ProjectSettingsEditor {
     return this.store.getState();
   }
 
-  hasChanges(): boolean {
-    return !haveSameContent(this.getSettings(), this.store.getInitialState());
+  /** Calls the function after every change, undoing included. Returns how to stop. */
+  subscribe(onChange: () => void): () => void {
+    return this.store.subscribe(onChange);
   }
 
   /** Makes a change that is undone in one step. */
@@ -82,6 +88,6 @@ export class ProjectSettingsEditor {
 }
 
 /** Settings are plain data whose keys always come in the same order, so their text is enough. */
-function haveSameContent(first: ProjectSettings, second: ProjectSettings): boolean {
+export function haveSameContent(first: ProjectSettings, second: ProjectSettings): boolean {
   return JSON.stringify(first) === JSON.stringify(second);
 }

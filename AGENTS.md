@@ -22,6 +22,8 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 | `src/midi/` | Turns MIDI bytes into a `MusicalWork`. In the app, only this folder imports `midi-file` |
 | `src/video/` | What the video looks like. Only `piano-roll-renderer.ts` imports `pixi.js` |
 | `src/project-settings/` | What the user decides about a work, with undo and redo. Only this folder imports `zustand` and `zundo` |
+| `src/project-storage/` | Keeps the projects in the browser and saves them on their own. Only this folder imports `dexie` |
+| `src/project-list/` | The first screen, where the user opens, renames and deletes projects |
 | `src/track-panel/` | The list where the user changes each track |
 | `src/export/` | Turns a work into an MP4 file, in a worker. Only this folder imports `mediabunny` |
 | `src/playback/` | The current position, and its controls |
@@ -40,6 +42,10 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 - **Settings change only through `ProjectSettingsEditor`**, so that every change can
   be undone. They are plain data, and the `MusicalWork` never changes: it keeps
   what the MIDI file says.
+- **Projects saved by older versions must keep opening.** Give each new setting a
+  default in `createDefaultProjectSettings`. Don't rename a setting or change what its
+  values mean. Don't change which tracks `readMusicalWork` returns, or their order:
+  saved settings are matched to tracks by position.
 - The interface, the code and its comments are in English.
 - Names are descriptive. Don't abbreviate.
 - Unit tests live next to the code as `*.test.ts`; browser journeys, in `e2e/*.spec.ts`.
