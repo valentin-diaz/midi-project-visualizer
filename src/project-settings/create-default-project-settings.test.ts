@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
-import { createTrackColor } from "../video/track-colors";
-import { videoTheme } from "../video/video-theme";
 import { createDefaultProjectSettings } from "./create-default-project-settings";
 
-it("starts with the names of the file and the colors of the theme", () => {
+const trackColors = ["#559ee7", "#e7cf55"];
+const getDefaultTrackColor = (trackIndex: number) => trackColors[trackIndex];
+
+it("starts with the names of the file and the given colors", () => {
   const work = {
     tracks: [
       { name: " Violins ", notes: [] },
@@ -12,17 +13,17 @@ it("starts with the names of the file and the colors of the theme", () => {
     durationSeconds: 1,
   };
 
-  expect(createDefaultProjectSettings(work, videoTheme)).toEqual({
+  expect(createDefaultProjectSettings(work, getDefaultTrackColor)).toEqual({
     tracks: [
       {
         visibleName: "Violins",
-        color: createTrackColor(0, videoTheme.trackColors),
+        color: "#559ee7",
         opacityPercentage: 100,
         isHidden: false,
       },
       {
         visibleName: "Track 2",
-        color: createTrackColor(1, videoTheme.trackColors),
+        color: "#e7cf55",
         opacityPercentage: 100,
         isHidden: false,
       },
@@ -33,5 +34,7 @@ it("starts with the names of the file and the colors of the theme", () => {
 it("writes a name with several lines in one, as text fields do", () => {
   const work = { tracks: [{ name: "Violins\r\nI", notes: [] }], durationSeconds: 1 };
 
-  expect(createDefaultProjectSettings(work, videoTheme).tracks[0].visibleName).toBe("Violins I");
+  expect(createDefaultProjectSettings(work, getDefaultTrackColor).tracks[0].visibleName).toBe(
+    "Violins I",
+  );
 });

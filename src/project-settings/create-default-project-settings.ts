@@ -1,16 +1,15 @@
 import type { MusicalWork } from "../midi/musical-work";
-import { createTrackColor } from "../video/track-colors";
-import type { VideoTheme } from "../video/video-theme";
 import type { ProjectSettings } from "./project-settings";
 
+/** The caller chooses the colors, so that the settings don't depend on how the video looks. */
 export function createDefaultProjectSettings(
   work: MusicalWork,
-  theme: VideoTheme,
+  getDefaultTrackColor: (trackIndex: number) => string,
 ): ProjectSettings {
   return {
     tracks: work.tracks.map((_, trackIndex) => ({
       visibleName: getDefaultTrackName(work, trackIndex),
-      color: createTrackColor(trackIndex, theme.trackColors),
+      color: getDefaultTrackColor(trackIndex),
       opacityPercentage: 100,
       isHidden: false,
     })),
