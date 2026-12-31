@@ -50,10 +50,27 @@ export function changeTrack(
   };
 }
 
+/** Also shows the group of the track: a hidden one would keep it out of sight. */
 export function showOnlyTrack(settings: ProjectSettings, trackIndex: number): ProjectSettings {
+  const { groupId: shownGroupId } = settings.tracks[trackIndex];
   return {
     ...settings,
-    tracks: settings.tracks.map((track, index) => ({ ...track, isHidden: index !== trackIndex })),
+    tracks: settings.tracks.map((track, index) =>
+      isInOtherGroup(track, shownGroupId) ? track : { ...track, isHidden: index !== trackIndex },
+    ),
+    groups: hideOtherGroups(settings.groups, shownGroupId),
+  };
+}
+
+export function showOnlyGroup(settings: ProjectSettings, shownGroupId: number): ProjectSettings {
+  return {
+    ...settings,
+    tracks: settings.tracks.map((track) =>
+      isInOtherGroup(track, shownGroupId)
+        ? track
+        : { ...track, isHidden: track.groupId !== shownGroupId },
+    ),
+    groups: hideOtherGroups(settings.groups, shownGroupId),
   };
 }
 
@@ -61,5 +78,15 @@ export function showAllTracks(settings: ProjectSettings): ProjectSettings {
   return {
     ...settings,
     tracks: settings.tracks.map((track) => ({ ...track, isHidden: false })),
+    groups: settings.groups.map((group) => ({ ...group, isHidden: false })),
   };
+}
+
+/** Hiding their group is enough for these tracks. Showing it again brings them all back. */
+function isInOtherGroup({ groupId }: TrackSettings, shownGroupId: number | null): boolean {
+  return groupId !== null && groupId !== shownGroupId;
+}
+
+function hideOtherGroups(groups: readonly TrackGroup[], shownGroupId: number | null): TrackGroup[] {
+  return groups.map((group) => ({ ...group, isHidden: group.id !== shownGroupId }));
 }
