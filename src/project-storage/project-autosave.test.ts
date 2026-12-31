@@ -1,4 +1,4 @@
-/** Checks when the automatic saving saves, what it saves and how it recovers from a failure. */
+/** Checks when the automatic saving saves, what it saves, what it tells and how it recovers. */
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { changeTrack, type ProjectSettings } from "../project-settings/project-settings";
@@ -124,17 +124,76 @@ it("tells about a failure until a later save works", async () => {
   });
   vi.spyOn(console, "error").mockImplementation(() => {});
   saveSettings.mockRejectedValueOnce(new DOMException("", "QuotaExceededError"));
-  const handleFailureChange = vi.fn();
-  autosave.subscribeToFailure(handleFailureChange);
 
   editor.apply(setOpacity(80));
+  const handleStatusChange = vi.fn();
+  autosave.subscribeToStatus(handleStatusChange);
   expect(await autosave.saveNow()).toBe(false);
   expect(autosave.getFailure()).toBe("storage-full");
-  expect(handleFailureChange).toHaveBeenCalledTimes(1);
+  expect(handleStatusChange).toHaveBeenCalledTimes(1);
 
   expect(await autosave.saveNow()).toBe(true);
   expect(autosave.getFailure()).toBeNull();
   expect(savedOpacities).toEqual([80]);
+});
+
+it("has unsaved changes from the change until it is saved", async () => {
+  const { editor, autosave } = startAutosave({ isAlreadySaved: true });
+  const handleStatusChange = vi.fn();
+  autosave.subscribeToStatus(handleStatusChange);
+  expect(autosave.hasUnsavedChanges()).toBe(false);
+
+  editor.apply(setOpacity(80));
+  expect(autosave.hasUnsavedChanges()).toBe(true);
+  expect(handleStatusChange).toHaveBeenCalledTimes(1);
+
+  await vi.advanceTimersByTimeAsync(499);
+  expect(autosave.hasUnsavedChanges()).toBe(true);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(autosave.hasUnsavedChanges()).toBe(false);
+  expect(handleStatusChange).toHaveBeenCalledTimes(2);
+});
+
+it("has unsaved changes in a new project until its first save", async () => {
+  const { autosave } = startAutosave({ isAlreadySaved: false });
+  expect(autosave.hasUnsavedChanges()).toBe(true);
+
+  await autosave.saveNow();
+
+  expect(autosave.hasUnsavedChanges()).toBe(false);
+});
+
+it("has no unsaved changes after undoing them before the save", async () => {
+  const { editor, autosave } = startAutosave({ isAlreadySaved: true });
+
+  editor.apply(setOpacity(80));
+  editor.undo();
+  await vi.advanceTimersByTimeAsync(500);
+
+  expect(autosave.hasUnsavedChanges()).toBe(false);
+});
+
+it("tells nothing when there was nothing to save", async () => {
+  const { autosave } = startAutosave({ isAlreadySaved: true });
+  const handleStatusChange = vi.fn();
+  autosave.subscribeToStatus(handleStatusChange);
+
+  await autosave.saveNow();
+
+  expect(handleStatusChange).not.toHaveBeenCalled();
+});
+
+it("keeps the changes as unsaved when the save fails", async () => {
+  const { editor, autosave, saveSettings } = startAutosave({ isAlreadySaved: true });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  saveSettings.mockRejectedValueOnce(new Error());
+
+  editor.apply(setOpacity(80));
+  await autosave.saveNow();
+  expect(autosave.hasUnsavedChanges()).toBe(true);
+
+  await autosave.saveNow();
+  expect(autosave.hasUnsavedChanges()).toBe(false);
 });
 
 it("saves nothing more after stopping", async () => {

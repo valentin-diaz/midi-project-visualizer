@@ -7,6 +7,7 @@ import { useVideoExportAvailability } from "../export/video-export-availability"
 import { ProjectList } from "../project-list/ProjectList";
 import { UndoRedoButtons } from "../project-settings/UndoRedoButtons";
 import { SaveFailureNotice } from "../project-storage/SaveFailureNotice";
+import { SaveStatusIndicator } from "../project-storage/SaveStatusIndicator";
 import { ConfirmationDialog } from "../shared/ConfirmationDialog";
 import { describeWorkSize } from "../shared/describe-work-size";
 import { ImportMidiButton } from "./ImportMidiButton";
@@ -57,6 +58,7 @@ export function App() {
         {openProject && <ProjectSummary project={openProject} />}
         {openProject && (
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <SaveStatusIndicator autosave={openProject.autosave} />
             <UndoRedoButtons editor={openProject.settingsEditor} />
             <button
               type="button"
