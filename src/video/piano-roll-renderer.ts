@@ -1,3 +1,5 @@
+/** Draws the frames of the video with the graphics card. The preview and the export use it. */
+
 import {
   autoDetectRenderer,
   Color,
@@ -7,11 +9,11 @@ import {
   Texture,
   WebWorkerAdapter,
 } from "pixi.js";
-import type { TrackSettings } from "../project-settings/project-settings";
+import type { TrackStyle } from "../project-settings/compute-track-styles";
 import { computeVisibleNoteRectangles, type NoteTimeline } from "./piano-roll-layout";
 import type { VideoTheme } from "./video-theme";
 
-/** The settings of a track, ready to draw, so frames don't parse color text. */
+/** The style of a track, ready to draw, so frames don't parse color text. */
 interface TrackAppearance {
   tint: number;
   /** From 0 to 1. */
@@ -35,11 +37,11 @@ export interface PianoRollRenderer {
 
 export function createPianoRollScene(
   timeline: NoteTimeline,
-  tracks: readonly TrackSettings[],
+  trackStyles: readonly TrackStyle[],
 ): PianoRollScene {
   return {
     timeline,
-    trackAppearances: tracks.map(({ color, opacityPercentage, isHidden }) => ({
+    trackAppearances: trackStyles.map(({ color, opacityPercentage, isHidden }) => ({
       tint: new Color(color).toNumber(),
       alpha: opacityPercentage / 100,
       isHidden,
