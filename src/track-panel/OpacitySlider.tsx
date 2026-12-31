@@ -1,20 +1,23 @@
+/** The control that changes the opacity of a track or a group in the track panel. */
+
 import { Slider } from "radix-ui";
 import { useRef } from "react";
 
-interface TrackOpacitySliderProps {
-  trackName: string;
+interface OpacitySliderProps {
+  /** What has the opacity, such as "Violins". Screen readers say it. */
+  ownerName: string;
   opacityPercentage: number;
   /** Called many times during a drag, or while a key is held down. */
   onOpacityChange: (newOpacityPercentage: number) => void;
   onOpacityChangeEnd: () => void;
 }
 
-export function TrackOpacitySlider({
-  trackName,
+export function OpacitySlider({
+  ownerName,
   opacityPercentage,
   onOpacityChange,
   onOpacityChangeEnd,
-}: TrackOpacitySliderProps) {
+}: OpacitySliderProps) {
   const isDraggingRef = useRef(false);
 
   function handlePointerRelease() {
@@ -51,7 +54,7 @@ export function TrackOpacitySlider({
           <Slider.Range className="absolute h-full rounded-full bg-accent" />
         </Slider.Track>
         <Slider.Thumb
-          aria-label={`Opacity of ${trackName}`}
+          aria-label={`Opacity of ${ownerName}`}
           aria-valuetext={opacityText}
           className="block size-3.5 rounded-full bg-content"
         />

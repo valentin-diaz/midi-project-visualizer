@@ -1,19 +1,17 @@
+/** The control that changes the color of a track or a group in the track panel. */
+
 import { useEffect, useEffectEvent, useRef } from "react";
 
-interface TrackColorInputProps {
-  trackName: string;
+interface ColorInputProps {
+  /** What has the color, such as "Violins". Screen readers say it. */
+  ownerName: string;
   color: string;
   /** Called many times while the user moves around the color picker. */
   onColorChange: (newColor: string) => void;
   onColorChangeEnd: () => void;
 }
 
-export function TrackColorInput({
-  trackName,
-  color,
-  onColorChange,
-  onColorChangeEnd,
-}: TrackColorInputProps) {
+export function ColorInput({ ownerName, color, onColorChange, onColorChangeEnd }: ColorInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const notifyColorChangeEnd = useEffectEvent(onColorChangeEnd);
 
@@ -32,7 +30,7 @@ export function TrackColorInput({
     <input
       ref={inputRef}
       type="color"
-      aria-label={`Color of ${trackName}`}
+      aria-label={`Color of ${ownerName}`}
       value={color}
       className="h-7 w-9 shrink-0 cursor-pointer rounded border border-outline bg-transparent p-0.5"
       onChange={(event) => onColorChange(event.target.value)}

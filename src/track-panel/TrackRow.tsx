@@ -10,8 +10,8 @@ import {
 } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
 import { NameInput } from "../shared/NameInput";
-import { TrackColorInput } from "./TrackColorInput";
-import { TrackOpacitySlider } from "./TrackOpacitySlider";
+import { ColorInput } from "./ColorInput";
+import { OpacitySlider } from "./OpacitySlider";
 
 const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
 
@@ -54,8 +54,8 @@ export const TrackRow = memo(function TrackRow({
       className={`flex flex-col gap-1 border-t border-outline px-3 py-2 ${style.isHidden ? "opacity-60" : ""}`}
     >
       <div className="flex items-center gap-2">
-        <TrackColorInput
-          trackName={visibleName}
+        <ColorInput
+          ownerName={visibleName}
           color={style.color}
           onColorChange={(newColor) => changeContinuously({ color: newColor })}
           onColorChangeEnd={finishChange}
@@ -85,8 +85,8 @@ export const TrackRow = memo(function TrackRow({
       {isOriginalNameShown && (
         <p className="truncate text-content-muted text-sm">{`Originally ${defaultName}`}</p>
       )}
-      <TrackOpacitySlider
-        trackName={visibleName}
+      <OpacitySlider
+        ownerName={visibleName}
         opacityPercentage={style.opacityPercentage}
         onOpacityChange={(newOpacityPercentage) =>
           changeContinuously({ opacityPercentage: newOpacityPercentage })
