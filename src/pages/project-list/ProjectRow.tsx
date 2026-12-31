@@ -1,9 +1,9 @@
 /** One project of the project list, with what can be done with it. */
 
 import { useState } from "react";
-import type { StoredProject } from "../project-storage/project-database";
-import { describeWorkSize } from "../shared/describe-work-size";
-import { NameInput } from "../shared/NameInput";
+import type { StoredProject } from "../../project-storage/project-database";
+import { describeWorkSize } from "../../shared/describe-work-size";
+import { NameInput } from "../../shared/NameInput";
 
 const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-3 py-1";
 

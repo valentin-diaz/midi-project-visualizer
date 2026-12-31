@@ -1,20 +1,17 @@
-/** The whole screen: the header, the notices, the dialogs, and the open project or the list. */
+/** The whole screen: the header, the notices, the dialogs, and the current page. */
 
 import { UnsupportedBrowserNotice } from "../browser-support/UnsupportedBrowserNotice";
 import { useVideoExport } from "../export/use-video-export";
 import { VideoExportDialog } from "../export/VideoExportDialog";
 import { useVideoExportAvailability } from "../export/video-export-availability";
-import { ProjectList } from "../project-list/ProjectList";
-import { UndoRedoButtons } from "../project-settings/UndoRedoButtons";
+import type { OpenProject } from "../open-project/open-project";
+import { useOpenProject } from "../open-project/use-open-project";
+import { ProjectListPage } from "../pages/project-list/ProjectListPage";
+import { WorkspacePage } from "../pages/workspace/WorkspacePage";
 import { SaveFailureNotice } from "../project-storage/SaveFailureNotice";
-import { SaveStatusIndicator } from "../project-storage/SaveStatusIndicator";
 import { ConfirmationDialog } from "../shared/ConfirmationDialog";
-import { describeWorkSize } from "../shared/describe-work-size";
-import { ImportMidiButton } from "./ImportMidiButton";
-import type { OpenProject } from "./open-project";
+import { AppHeader } from "./AppHeader";
 import { useMidiFileDrop } from "./use-midi-file-drop";
-import { useOpenProject } from "./use-open-project";
-import { Workspace } from "./Workspace";
 
 export function App() {
   const isExportAvailable = useVideoExportAvailability();
@@ -42,35 +39,13 @@ export function App() {
 
   return (
     <div className="flex h-dvh flex-col bg-surface text-content">
-      <header className="flex items-center gap-4 border-b border-outline px-4 py-3">
-        <h1 className="shrink-0 font-semibold">MIDI Project Visualizer</h1>
-        <ImportMidiButton onFileSelected={importMidiFile} />
-        {openProject && (
-          <button
-            type="button"
-            // As in UndoRedoButtons, less padding makes up for the border.
-            className="shrink-0 cursor-pointer rounded border border-outline px-3 py-1.25"
-            onClick={goToProjectList}
-          >
-            Projects
-          </button>
-        )}
-        {openProject && <ProjectSummary project={openProject} />}
-        {openProject && (
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <SaveStatusIndicator autosave={openProject.autosave} />
-            <UndoRedoButtons editor={openProject.settingsEditor} />
-            <button
-              type="button"
-              className="cursor-pointer rounded bg-accent px-3 py-1.5 font-medium text-accent-content disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={!isExportAvailable}
-              onClick={() => handleExportClick(openProject)}
-            >
-              Export video
-            </button>
-          </div>
-        )}
-      </header>
+      <AppHeader
+        project={openProject}
+        canExport={isExportAvailable === true}
+        onFileSelected={importMidiFile}
+        onGoToProjectList={goToProjectList}
+        onExport={handleExportClick}
+      />
       <UnsupportedBrowserNotice />
       {openProject && isExportAvailable === false && (
         <p role="status" className="bg-warning-surface px-4 py-2 text-warning-content">
@@ -90,12 +65,12 @@ export function App() {
       )}
       <main className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {openProject ? (
-          <Workspace
+          <WorkspacePage
             project={openProject}
             areShortcutsEnabled={!isExportDialogOpen && !isLeaveQuestionOpen}
           />
         ) : (
-          <ProjectList onOpen={openStoredProject} onErrorChange={setErrorMessage} />
+          <ProjectListPage onOpen={openStoredProject} onErrorChange={setErrorMessage} />
         )}
       </main>
       {videoExport.state && (
@@ -115,14 +90,5 @@ export function App() {
         />
       )}
     </div>
-  );
-}
-
-function ProjectSummary({ project }: { project: OpenProject }) {
-  const { name, work } = project;
-  return (
-    <p className="truncate text-content-muted">
-      {`${name} · ${describeWorkSize(work.tracks.length, work.durationSeconds)}`}
-    </p>
   );
 }
