@@ -20,5 +20,313 @@
     "parser": {
       "tailwindDirectives": true
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "midi-file",
+                      "midi-file/**",
+                      "pixi.js",
+                      "pixi.js/**",
+                      "zustand",
+                      "zustand/**",
+                      "zundo",
+                      "zundo/**",
+                      "dexie",
+                      "dexie/**",
+                      "mediabunny",
+                      "mediabunny/**",
+                      "**/app/**",
+                      "**/pages/**",
+                      "**/open-project/**"
+                    ],
+                    "message": "This folder must not import this. AGENTS.md explains what each folder may use."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/main.tsx", "src/app/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "midi-file",
+                      "midi-file/**",
+                      "pixi.js",
+                      "pixi.js/**",
+                      "zustand",
+                      "zustand/**",
+                      "zundo",
+                      "zundo/**",
+                      "dexie",
+                      "dexie/**",
+                      "mediabunny",
+                      "mediabunny/**"
+                    ],
+                    "message": "This folder must not import this. AGENTS.md explains what each folder may use."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/pages/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "midi-file",
+                      "midi-file/**",
+                      "pixi.js",
+                      "pixi.js/**",
+                      "zustand",
+                      "zustand/**",
+                      "zundo",
+                      "zundo/**",
+                      "dexie",
+                      "dexie/**",
+                      "mediabunny",
+                      "mediabunny/**",
+                      "**/app/**"
+                    ],
+                    "message": "This folder must not import this. AGENTS.md explains what each folder may use."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/midi/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "pixi.js",
+                      "pixi.js/**",
+                      "zustand",
+                      "zustand/**",
+                      "zundo",
+                      "zundo/**",
+                      "dexie",
+                      "dexie/**",
+                      "mediabunny",
+                      "mediabunny/**",
+                      "**/app/**",
+                      "**/pages/**",
+                      "**/open-project/**"
+                    ],
+                    "message": "This folder must not import this. AGENTS.md explains what each folder may use."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/video/piano-roll-renderer.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "midi-file",
+                      "midi-file/**",
+                      "zustand",
+                      "zustand/**",
+                      "zundo",
+                      "zundo/**",
+                      "dexie",
+                      "dexie/**",
+                      "mediabunny",
+                      "mediabunny/**",
+                      "**/app/**",
+                      "**/pages/**",
+                      "**/open-project/**"
+                    ],
+                    "message": "This folder must not import this. AGENTS.md explains what each folder may use."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/project-settings/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "midi-file",
+                      "midi-file/**",
+                      "pixi.js",
+                      "pixi.js/**",
+                      "dexie",
+                      "dexie/**",
+                      "mediabunny",
+                      "mediabunny/**",
+                      "**/app/**",
+                      "**/pages/**",
+                      "**/open-project/**",
+                      "**/video/**"
+                    ],
+                    "message": "This folder must not import this. AGENTS.md explains what each folder may use."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/project-storage/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "midi-file",
+                      "midi-file/**",
+                      "pixi.js",
+                      "pixi.js/**",
+                      "zustand",
+                      "zustand/**",
+                      "zundo",
+                      "zundo/**",
+                      "mediabunny",
+                      "mediabunny/**",
+                      "**/app/**",
+                      "**/pages/**",
+                      "**/open-project/**"
+                    ],
+                    "message": "This folder must not import this. AGENTS.md explains what each folder may use."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/export/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "midi-file",
+                      "midi-file/**",
+                      "pixi.js",
+                      "pixi.js/**",
+                      "zustand",
+                      "zustand/**",
+                      "zundo",
+                      "zundo/**",
+                      "dexie",
+                      "dexie/**",
+                      "**/app/**",
+                      "**/pages/**",
+                      "**/open-project/**"
+                    ],
+                    "message": "This folder must not import this. AGENTS.md explains what each folder may use."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "midi-file",
+                      "midi-file/**",
+                      "pixi.js",
+                      "pixi.js/**",
+                      "zustand",
+                      "zustand/**",
+                      "zundo",
+                      "zundo/**",
+                      "dexie",
+                      "dexie/**",
+                      "mediabunny",
+                      "mediabunny/**",
+                      "../**"
+                    ],
+                    "message": "This folder must not import this. AGENTS.md explains what each folder may use."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

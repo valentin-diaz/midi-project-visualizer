@@ -40,6 +40,11 @@ It is static: no server, no accounts, and no file leaves the user's computer.
   `src/video/video-theme.ts`. Don't write colors anywhere else.
 - **Every video frame depends only on the work, its settings, the theme and the
   time.** Never keep state between frames: seeking and exporting rely on it.
+- **Folders depend on each other in one direction**: `app` → `pages` → `open-project` → the
+  rest. `project-settings` never imports `video`, and `shared` imports no other folder.
+  `biome.json` enforces this, and which folder may import each package. There, the last
+  entry of `overrides` that matches a file replaces the earlier ones, so each one repeats
+  the whole list.
 - **Settings change only through `ProjectSettingsEditor`**, so that every change can
   be undone. They are plain data, and the `MusicalWork` never changes: it keeps
   what the MIDI file says.
