@@ -14,7 +14,7 @@ import type { ProjectSettings } from "../project-settings/project-settings";
 import { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
 import { createProjectName } from "../project-storage/create-project-name";
 import { ProjectAutosave } from "../project-storage/project-autosave";
-import { reserveProject } from "../project-storage/project-reservation";
+import { reserveNewProject, reserveProject } from "../project-storage/project-reservation";
 import { isMidiFileSaved, readProject, saveProject } from "../project-storage/project-storage";
 import { createTrackColor } from "../video/track-colors";
 import { videoTheme } from "../video/video-theme";
@@ -51,7 +51,7 @@ export async function createProject(file: File): Promise<OpenProject> {
       saveSettings: createSettingsSaver(id, name, work, fileBytes, false),
     }),
     isIncomplete: isMidiFileIncomplete(fileBytes),
-    releaseProject: await reserveProject(id),
+    releaseProject: await reserveNewProject(id),
   };
 }
 

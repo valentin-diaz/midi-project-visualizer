@@ -82,7 +82,11 @@ export function useOpenProject(isBlocked: boolean) {
 }
 
 function describeImportError(error: unknown): string {
-  return error instanceof MidiImportError ? error.message : "The file could not be read.";
+  if (error instanceof MidiImportError) {
+    return error.message;
+  }
+  console.error(error);
+  return "The file could not be read.";
 }
 
 function describeOpenError(error: unknown): string {
