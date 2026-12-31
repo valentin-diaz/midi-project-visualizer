@@ -35,6 +35,8 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 5.
   - Los grupos van en orden de creación y sus pistas, en el del MIDI. Agrupar no cambia qué nota se dibuja delante.
   - El buscador también encuentra por nombre de grupo y muestra resultados de grupos plegados. Una casilla marca todo lo encontrado.
   - Los proyectos ya guardados se abren igual, sin grupos.
+- **Una pista que pasa de un grupo oculto a uno visible, o a uno nuevo, reaparece en el video.** Si estaba oculta por sí misma, sigue oculta. (2026-12-31, test plan)
+- **Un doble clic actúa una sola vez** cuando otro botón ocupa el lugar del pulsado: «Delete» de un grupo, «New group» y «Use group opacity» ignoran el segundo clic. (2026-12-31, test plan)
 
 ## Approach
 
@@ -74,6 +76,7 @@ Cada paso deja la app funcionando. Hasta el 6 no hay cambios a la vista.
 | `src/track-panel/find-tracks-by-name.ts` y su prueba | Modified | 5 | Busca por nombre de grupo |
 | `src/track-panel/arrange-track-sections.ts` y su prueba | New | 5 | Reparte las pistas en secciones |
 | `src/shared/NameInput.tsx` | Modified | 6 | Etiqueta propia y texto seleccionado al aparecer |
+| `src/shared/is-repeated-click.ts` | New | 6 | Reconoce el segundo clic de un doble clic |
 | `src/track-panel/GroupHeader.tsx` | New | 6 | Controles de un grupo |
 | `e2e/track-groups.spec.ts` | New en 6, Modified en 7, 8 y 9 | 6, 7, 8, 9 | Recorridos |
 | `src/track-panel/SelectionCheckbox.tsx` | New | 7 | La casilla |
@@ -1403,7 +1406,8 @@ Aparecen los grupos: una cabecera con sus controles y, debajo, sus pistas. Todav
 
 **What we'll implement:**
 - Agregar a `NameInput` una etiqueta opcional (`label`) y la opción de aparecer enfocado con el texto seleccionado (`isSelectedAtStart`).
-- Crear `GroupHeader`, con plegar, color, nombre, «Hide», «Only», opacidad y «Delete».
+- Crear `isRepeatedClick`, que reconoce el segundo clic de un doble clic.
+- Crear `GroupHeader`, con plegar, color, nombre, «Hide», «Only», opacidad y «Delete», que ignora ese segundo clic.
 - Mostrar en `TrackPanel` las secciones del paso 5, recordar cuáles están plegadas y agregar **New group**.
 - Dar sangría a las filas de un grupo.
 - Probar los recorridos en `e2e/track-groups.spec.ts` y actualizar `AGENTS.md`.
@@ -1457,6 +1461,19 @@ Aparecen los grupos: una cabecera con sus controles y, debajo, sus pistas. Todav
        defaultValue={name}
 ```
 
+**New** `src/shared/is-repeated-click.ts`
+```ts
+/**
+ * Recognizes the second click of a double click. The track panel uses it in the buttons that
+ * can appear under the pointer after a click on another one, so that they don't get it too.
+ */
+
+/** The keyboard also clicks buttons, but its clicks are never repeated ones. */
+export function isRepeatedClick({ detail }: { detail: number }): boolean {
+  return detail > 1;
+}
+```
+
 **New** `src/track-panel/GroupHeader.tsx`
 ```tsx
 /** The top of a group in the track panel, with the controls that change all its tracks. */
@@ -1464,6 +1481,7 @@ Aparecen los grupos: una cabecera con sus controles y, debajo, sus pistas. Todav
 import { showOnlyGroup, type TrackGroup } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
 import { changeGroup, deleteGroup } from "../project-settings/track-groups";
+import { isRepeatedClick } from "../shared/is-repeated-click";
 import { NameInput } from "../shared/NameInput";
 import { ColorInput } from "./ColorInput";
 import { OpacitySlider } from "./OpacitySlider";
@@ -1573,7 +1591,12 @@ export function GroupHeader({
           type="button"
           aria-label={`Delete ${ownerName}`}
           className={BUTTON_CLASSES}
-          onClick={() => editor.apply((settings) => deleteGroup(settings, id))}
+          onClick={(event) => {
+            // The next group moves to the place of a deleted one.
+            if (!isRepeatedClick(event)) {
+              editor.apply((settings) => deleteGroup(settings, id));
+            }
+          }}
         >
           Delete
         </button>
@@ -1840,6 +1863,7 @@ test("finds an empty group by name, and creates another during a search", async 
 
 - **Los nombres se retienen, los grupos no.** `useValueHeldWhilePressing` evita que la lista se mueva a mitad de un clic. Si retuviera los grupos completos, después de eliminar uno el panel seguiría buscándolo por un instante.
 - **`onNameLeft` apaga `isNew`.** Sin eso, el nombre volvería a robar el foco cada vez que la cabecera reaparece, por ejemplo después de una búsqueda.
+- **Por qué «Delete» mira `event.detail`.** El navegador cuenta ahí los clics seguidos en un mismo punto, aunque el botón haya cambiado. Al eliminar un grupo, el siguiente sube a su lugar: sin ese control, un doble clic eliminaría los dos.
 - **El color automático sale del tema del video**, así que los colores siguen en un solo lugar.
 - **Sin `autoFocus`:** el linter lo desaconseja y además no selecciona el texto.
 
@@ -1868,7 +1892,7 @@ Es lo que hace útil la función: buscar «viol», marcar todo y agruparlo en se
 
 **What we'll implement:**
 - Crear `SelectionCheckbox`, una casilla que admite el estado «algunas marcadas» y responde a Enter.
-- Crear `TrackSelectionToolbar`, la barra con la casilla que marca todo lo encontrado, el contador, **Clear** y **New group**.
+- Crear `TrackSelectionToolbar`, la barra con la casilla que marca todo lo encontrado, el contador, **Clear** y **New group**, que ignora el segundo clic de un doble clic.
 - Guardar la selección en `TrackPanel`, crear los grupos con ella y mostrar una casilla en cada `TrackRow`.
 - Probar agrupar, ocultar, plegar y seleccionar entre búsquedas.
 
@@ -1930,6 +1954,8 @@ export function SelectionCheckbox({
 ```tsx
 /** The bar above the tracks. It selects them, and offers what can be done with the selection. */
 
+import type { MouseEvent } from "react";
+import { isRepeatedClick } from "../shared/is-repeated-click";
 import { SelectionCheckbox } from "./SelectionCheckbox";
 
 const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
@@ -1958,6 +1984,13 @@ export function TrackSelectionToolbar({
   const areAllSelected =
     foundTrackIndexes.length > 0 && selectedFoundCount === foundTrackIndexes.length;
 
+  // Once the selection is cleared, "New group" takes the place of "Clear".
+  function handleNewGroupClick(event: MouseEvent) {
+    if (!isRepeatedClick(event)) {
+      onGroupCreate();
+    }
+  }
+
   return (
     <div className="flex items-center gap-2 px-3 pb-3">
       <SelectionCheckbox
@@ -1970,7 +2003,7 @@ export function TrackSelectionToolbar({
       <p className="min-w-0 flex-1 text-content-muted text-sm">
         {selectedTrackIndexes.size > 0 ? `${selectedTrackIndexes.size} selected` : "Select all"}
       </p>
-      <button type="button" className={BUTTON_CLASSES} onClick={onGroupCreate}>
+      <button type="button" className={BUTTON_CLASSES} onClick={handleNewGroupClick}>
         New group
       </button>
       {selectedTrackIndexes.size > 0 && (
@@ -2182,6 +2215,7 @@ export function TrackSelectionToolbar({
 ```
 
 - **La barra mide lo mismo con y sin selección**, así que marcar la primera pista no mueve la lista.
+- **Al pulsar «Clear», «New group» queda bajo el cursor.** Por eso ignora el segundo clic: un doble clic en «Clear» crearía un grupo.
 
 **Verify:**
 1. `auto (command)` — `npm run check` → sin errores.
@@ -2297,7 +2331,9 @@ export function MoveTracksMenu({ groups, onMoveToNewGroup, onMove }: MoveTracksM
 @@ imports @@
  /** The bar above the tracks. It selects them, and offers what can be done with the selection. */
  
+ import type { MouseEvent } from "react";
 +import type { TrackGroup } from "../project-settings/project-settings";
+ import { isRepeatedClick } from "../shared/is-repeated-click";
 +import { MoveTracksMenu } from "./MoveTracksMenu";
  import { SelectionCheckbox } from "./SelectionCheckbox";
 @@ interface TrackSelectionToolbarProps @@
@@ -2321,7 +2357,7 @@ export function MoveTracksMenu({ groups, onMoveToNewGroup, onMove }: MoveTracksM
 +  onMove,
  }: TrackSelectionToolbarProps) {
 @@ return @@
--      <button type="button" className={BUTTON_CLASSES} onClick={onGroupCreate}>
+-      <button type="button" className={BUTTON_CLASSES} onClick={handleNewGroupClick}>
 -        New group
 -      </button>
 -      {selectedTrackIndexes.size > 0 && (
@@ -2335,7 +2371,7 @@ export function MoveTracksMenu({ groups, onMoveToNewGroup, onMove }: MoveTracksM
 +          </button>
 +        </>
 +      ) : (
-+        <button type="button" className={BUTTON_CLASSES} onClick={onGroupCreate}>
++        <button type="button" className={BUTTON_CLASSES} onClick={handleNewGroupClick}>
 +          New group
          </button>
        )}
@@ -2469,6 +2505,10 @@ Ya se puede dar un color propio a los chelos, pero no hay forma de volver atrás
 
 **Modified** `src/track-panel/TrackRow.tsx`
 ```diff
+@@ imports @@
+ import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
++import { isRepeatedClick } from "../shared/is-repeated-click";
+ import { NameInput } from "../shared/NameInput";
 @@ const BUTTON_CLASSES @@
  const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
 +const RESTORE_BUTTON_CLASSES = "cursor-pointer text-accent text-sm underline";
@@ -2498,7 +2538,12 @@ Ya se puede dar un color propio a los chelos, pero no hay forma de volver atrás
 +              type="button"
 +              aria-label={`Use group opacity for ${visibleName}`}
 +              className={RESTORE_BUTTON_CLASSES}
-+              onClick={() => changeInOneStep({ opacityPercentage: null })}
++              onClick={(event) => {
++                // It moves to the place of "Use group color" when that one disappears.
++                if (!isRepeatedClick(event)) {
++                  changeInOneStep({ opacityPercentage: null });
++                }
++              }}
 +            >
 +              Use group opacity
 +            </button>
@@ -2549,7 +2594,8 @@ Ya se puede dar un color propio a los chelos, pero no hay forma de volver atrás
 +});
 ```
 
-`group !== null` es necesario: toda pista suelta tiene valores propios y mostraría botones sin sentido.
+- **`group !== null` es necesario:** toda pista suelta tiene valores propios y mostraría botones sin sentido.
+- **Un doble clic en «Use group color» no debe tocar la opacidad.** Al desaparecer ese botón, «Use group opacity» se corre a su lugar; por eso ignora el segundo clic.
 
 **Verify:**
 1. `auto (command)` — `npm run check` → sin errores.
