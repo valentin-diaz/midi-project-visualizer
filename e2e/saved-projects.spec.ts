@@ -182,6 +182,20 @@ test("saves at once when going back to the list, and puts the last changed first
   await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
 });
 
+test("imports a file even when the browser is slow to reserve its project", async ({ page }) => {
+  await page.addInitScript(() => {
+    const requestLock = navigator.locks.request.bind(navigator.locks);
+    navigator.locks.request = async (...parameters: unknown[]) => {
+      // Longer than the app waits for a project that another tab may have open.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return Reflect.apply(requestLock, null, parameters);
+    };
+  });
+  await page.reload();
+
+  await importDuet(page, "duet");
+});
+
 test("renames a project from the list", async ({ page }) => {
   await importDuet(page, "duet");
   await goToProjectList(page);

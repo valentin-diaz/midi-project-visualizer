@@ -18,12 +18,13 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 
 | Folder | Responsibility |
 |---|---|
-| `src/app/` | The screen, and how the other modules connect |
+| `src/app/` | The frame around the pages: the header, the notices and the dialogs |
+| `src/pages/` | One folder per screen, with the parts that only that screen uses: the project list, and the workspace of an open project |
+| `src/open-project/` | Creates, opens and closes the project on the screen, joining the modules it needs |
 | `src/midi/` | Turns MIDI bytes into a `MusicalWork`. In the app, only this folder imports `midi-file` |
 | `src/video/` | What the video looks like. Only `piano-roll-renderer.ts` imports `pixi.js` |
 | `src/project-settings/` | What the user decides about a work, with undo and redo. Only this folder imports `zustand` and `zundo` |
 | `src/project-storage/` | Keeps the projects in the browser and saves them on their own. Only this folder imports `dexie` |
-| `src/project-list/` | The first screen, where the user opens, renames and deletes projects |
 | `src/track-panel/` | The list where the user changes each track |
 | `src/export/` | Turns a work into an MP4 file, in a worker. Only this folder imports `mediabunny` |
 | `src/playback/` | The current position, and its controls |
@@ -39,6 +40,11 @@ It is static: no server, no accounts, and no file leaves the user's computer.
   `src/video/video-theme.ts`. Don't write colors anywhere else.
 - **Every video frame depends only on the work, its settings, the theme and the
   time.** Never keep state between frames: seeking and exporting rely on it.
+- **Folders depend on each other in one direction**: `app` → `pages` → `open-project` → the
+  rest. `project-settings` never imports `video`, and `shared` imports no other folder.
+  `biome.json` enforces this, and which folder may import each package. There, the last
+  entry of `overrides` that matches a file replaces the earlier ones, so each one repeats
+  the whole list.
 - **Settings change only through `ProjectSettingsEditor`**, so that every change can
   be undone. They are plain data, and the `MusicalWork` never changes: it keeps
   what the MIDI file says.

@@ -14,8 +14,9 @@ import type { ProjectSettings } from "../project-settings/project-settings";
 import { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
 import { createProjectName } from "../project-storage/create-project-name";
 import { ProjectAutosave } from "../project-storage/project-autosave";
-import { reserveProject } from "../project-storage/project-reservation";
+import { reserveNewProject, reserveProject } from "../project-storage/project-reservation";
 import { isMidiFileSaved, readProject, saveProject } from "../project-storage/project-storage";
+import { createTrackColor } from "../video/track-colors";
 import { videoTheme } from "../video/video-theme";
 
 export interface OpenProject {
@@ -37,7 +38,7 @@ export async function createProject(file: File): Promise<OpenProject> {
   const work = readMusicalWork(fileBytes);
   const id = crypto.randomUUID();
   const name = createProjectName(file.name);
-  const settingsEditor = new ProjectSettingsEditor(createDefaultProjectSettings(work, videoTheme));
+  const settingsEditor = new ProjectSettingsEditor(createDefaultSettings(work));
   return {
     id,
     name,
@@ -50,7 +51,7 @@ export async function createProject(file: File): Promise<OpenProject> {
       saveSettings: createSettingsSaver(id, name, work, fileBytes, false),
     }),
     isIncomplete: isMidiFileIncomplete(fileBytes),
-    releaseProject: await reserveProject(id),
+    releaseProject: await reserveNewProject(id),
   };
 }
 
@@ -61,10 +62,7 @@ export async function openStoredProject(id: string): Promise<OpenProject> {
     const { project, midiFile } = await readProject(id);
     const fileBytes = new Uint8Array(await midiFile.arrayBuffer());
     const work = readMusicalWork(fileBytes);
-    const settings = completeProjectSettings(
-      project.settings,
-      createDefaultProjectSettings(work, videoTheme),
-    );
+    const settings = completeProjectSettings(project.settings, createDefaultSettings(work));
     const settingsEditor = new ProjectSettingsEditor(settings);
     return {
       id,
@@ -89,6 +87,13 @@ export async function openStoredProject(id: string): Promise<OpenProject> {
 export function closeProject(project: OpenProject) {
   project.autosave.stop();
   project.releaseProject();
+}
+
+/** The settings don't know the video's theme, so the default colors are chosen here. */
+function createDefaultSettings(work: MusicalWork): ProjectSettings {
+  return createDefaultProjectSettings(work, (trackIndex) =>
+    createTrackColor(trackIndex, videoTheme.trackColors),
+  );
 }
 
 function createSettingsSaver(

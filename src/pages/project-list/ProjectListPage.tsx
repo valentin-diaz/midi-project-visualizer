@@ -1,20 +1,20 @@
 /** The screen shown while no project is open: the saved projects, or how to start one. */
 
 import { useState } from "react";
-import type { StoredProject } from "../project-storage/project-database";
-import { ProjectInUseError } from "../project-storage/project-reservation";
-import { deleteProject, renameProject } from "../project-storage/project-storage";
-import { useStoredProjects } from "../project-storage/use-stored-projects";
-import { ConfirmationDialog } from "../shared/ConfirmationDialog";
+import type { StoredProject } from "../../project-storage/project-database";
+import { ProjectInUseError } from "../../project-storage/project-reservation";
+import { deleteProject, renameProject } from "../../project-storage/project-storage";
+import { useStoredProjects } from "../../project-storage/use-stored-projects";
+import { ConfirmationDialog } from "../../shared/ConfirmationDialog";
 import { ProjectRow } from "./ProjectRow";
 
-interface ProjectListProps {
+interface ProjectListPageProps {
   onOpen: (projectId: string) => void;
   /** Receives the message for the user, or null when the last problem is over. */
   onErrorChange: (errorMessage: string | null) => void;
 }
 
-export function ProjectList({ onOpen, onErrorChange }: ProjectListProps) {
+export function ProjectListPage({ onOpen, onErrorChange }: ProjectListPageProps) {
   const storedProjects = useStoredProjects();
   const [projectToDelete, setProjectToDelete] = useState<StoredProject | null>(null);
 

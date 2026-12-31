@@ -1,21 +1,21 @@
 /** The screen of an open project: the preview, the playback controls and the track panel. */
 
-import { FrameTimingOverlay, isFrameTimingRequested } from "../frame-timing/FrameTimingOverlay";
-import { PlaybackControls } from "../playback/PlaybackControls";
-import { useProjectSettings } from "../project-settings/use-project-settings";
-import { useUndoShortcuts } from "../project-settings/use-undo-shortcuts";
-import { useSaveBeforeLeaving } from "../project-storage/use-save-before-leaving";
-import { TrackPanel } from "../track-panel/TrackPanel";
-import { PianoRollPreview } from "../video/PianoRollPreview";
-import type { OpenProject } from "./open-project";
+import { FrameTimingOverlay, isFrameTimingRequested } from "../../frame-timing/FrameTimingOverlay";
+import type { OpenProject } from "../../open-project/open-project";
+import { PlaybackControls } from "../../playback/PlaybackControls";
+import { useProjectSettings } from "../../project-settings/use-project-settings";
+import { useUndoShortcuts } from "../../project-settings/use-undo-shortcuts";
+import { useSaveBeforeLeaving } from "../../project-storage/use-save-before-leaving";
+import { TrackPanel } from "../../track-panel/TrackPanel";
+import { PianoRollPreview } from "../../video/PianoRollPreview";
 
-interface WorkspaceProps {
+interface WorkspacePageProps {
   project: OpenProject;
   /** Shortcuts listen to the whole window, so a dialog on top must turn them off. */
   areShortcutsEnabled: boolean;
 }
 
-export function Workspace({ project, areShortcutsEnabled }: WorkspaceProps) {
+export function WorkspacePage({ project, areShortcutsEnabled }: WorkspacePageProps) {
   const { id, work, clock, settingsEditor, autosave } = project;
   const { tracks } = useProjectSettings(settingsEditor);
   useUndoShortcuts(settingsEditor, areShortcutsEnabled);
