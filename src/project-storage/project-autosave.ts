@@ -19,19 +19,26 @@ interface ProjectAutosaveOptions {
   saveSettings: (settings: ProjectSettings) => Promise<void>;
 }
 
+interface SaveStatus {
+  failure: SaveFailure | null;
+  hasUnsavedChanges: boolean;
+}
+
 export class ProjectAutosave {
   readonly #editor: ProjectSettingsEditor;
   readonly #saveSettings: (settings: ProjectSettings) => Promise<void>;
   readonly #stopWatchingChanges: () => void;
-  readonly #failureListeners = new Set<() => void>();
+  readonly #statusListeners = new Set<() => void>();
   #savedSettings: ProjectSettings | null;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #lastSave: Promise<boolean> = Promise.resolve(true);
   #failure: SaveFailure | null = null;
+  #hasUnsavedChanges: boolean;
 
   constructor({ editor, savedSettings, saveSettings }: ProjectAutosaveOptions) {
     this.#editor = editor;
     this.#savedSettings = savedSettings;
+    this.#hasUnsavedChanges = savedSettings === null;
     this.#saveSettings = saveSettings;
     this.#stopWatchingChanges = editor.subscribe(() => this.#saveSoon());
   }
@@ -53,12 +60,17 @@ export class ProjectAutosave {
   /** Why the last save failed, or null when it didn't. */
   readonly getFailure = (): SaveFailure | null => this.#failure;
 
-  readonly subscribeToFailure = (onFailureChange: () => void): (() => void) => {
-    this.#failureListeners.add(onFailureChange);
-    return () => this.#failureListeners.delete(onFailureChange);
+  /** True from the moment something changes, not only while it is being written. */
+  readonly hasUnsavedChanges = (): boolean => this.#hasUnsavedChanges;
+
+  /** Calls the function when the failure or the unsaved changes do. Returns how to stop. */
+  readonly subscribeToStatus = (onStatusChange: () => void): (() => void) => {
+    this.#statusListeners.add(onStatusChange);
+    return () => this.#statusListeners.delete(onStatusChange);
   };
 
   #saveSoon() {
+    this.#changeStatus({ failure: this.#failure, hasUnsavedChanges: true });
     clearTimeout(this.#saveTimer);
     this.#saveTimer = setTimeout(() => this.saveNow(), SAVE_DELAY_MILLISECONDS);
   }
@@ -72,18 +84,22 @@ export class ProjectAutosave {
         this.#savedSettings = settings;
         settings = this.#editor.getSettings();
       }
-      this.#changeFailure(null);
+      this.#changeStatus({ failure: null, hasUnsavedChanges: false });
       return true;
     } catch (error) {
       console.error(error);
-      this.#changeFailure(findSaveFailure(error));
+      this.#changeStatus({ failure: findSaveFailure(error), hasUnsavedChanges: true });
       return false;
     }
   }
 
-  #changeFailure(failure: SaveFailure | null) {
+  #changeStatus({ failure, hasUnsavedChanges }: SaveStatus) {
+    if (failure === this.#failure && hasUnsavedChanges === this.#hasUnsavedChanges) {
+      return;
+    }
     this.#failure = failure;
-    for (const notifyListener of this.#failureListeners) {
+    this.#hasUnsavedChanges = hasUnsavedChanges;
+    for (const notifyListener of this.#statusListeners) {
       notifyListener();
     }
   }

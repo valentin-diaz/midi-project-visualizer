@@ -424,6 +424,28 @@ test("warns when there is no space, and asks before losing changes", async ({ pa
   await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
 });
 
+test("tells whether the changes are saved, except when saving fails", async ({ page }) => {
+  const savingText = page.getByText("Saving", { exact: true });
+  const savedText = page.getByText("Saved", { exact: true });
+  await expect(savedText).toBeHidden();
+  await importDuet(page, "duet");
+  await expect(savedText).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  await expect(savingText).toBeVisible();
+  await expect(savedText).toBeVisible();
+
+  await setStorageFull(page, true);
+  await page.getByRole("button", { name: "Hide Violins" }).click();
+  await expect(page.getByRole("alert")).toContainText("There is no space left");
+  await expect(savingText).toBeHidden();
+  await expect(savedText).toBeHidden();
+
+  await setStorageFull(page, false);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(savedText).toBeVisible();
+});
+
 test("opens a work that doesn't fit, and leaves no trace of a canceled import", async ({
   page,
 }) => {

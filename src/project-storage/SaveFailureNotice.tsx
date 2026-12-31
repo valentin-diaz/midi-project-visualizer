@@ -12,7 +12,7 @@ const MESSAGES: Record<SaveFailure, string> = {
 
 /** Shows nothing while the project is being saved well. */
 export function SaveFailureNotice({ autosave }: { autosave: ProjectAutosave }) {
-  const failure = useSyncExternalStore(autosave.subscribeToFailure, autosave.getFailure);
+  const failure = useSyncExternalStore(autosave.subscribeToStatus, autosave.getFailure);
 
   if (!failure) {
     return null;
