@@ -26,9 +26,10 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
   // A click elsewhere also confirms the name being written. These names decide which rows
   // are shown and their height, so they wait for the click to reach its button.
   const trackNames = useValueHeldWhilePressing(
-    tracks.map(({ visibleName }, trackIndex) => ({
-      visibleName,
+    tracks.map((track, trackIndex) => ({
+      visibleName: track.visibleName,
       defaultName: defaultNames[trackIndex],
+      groupName: findTrackGroup(track, groups)?.visibleName ?? null,
     })),
   );
   const foundTrackIndexes = findTracksByName(trackNames, searchText);
