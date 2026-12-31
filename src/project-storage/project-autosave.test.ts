@@ -6,7 +6,16 @@ import { ProjectSettingsEditor } from "../project-settings/project-settings-edit
 import { ProjectAutosave } from "./project-autosave";
 
 const initialSettings: ProjectSettings = {
-  tracks: [{ visibleName: "Violins", color: "#559ee7", opacityPercentage: 100, isHidden: false }],
+  tracks: [
+    {
+      visibleName: "Violins",
+      color: "#559ee7",
+      opacityPercentage: 100,
+      isHidden: false,
+      groupId: null,
+    },
+  ],
+  groups: [],
 };
 
 function setOpacity(opacityPercentage: number) {
@@ -16,7 +25,7 @@ function setOpacity(opacityPercentage: number) {
 /** Creates the automatic saving of a project, and notes the opacity of each save. */
 function startAutosave({ isAlreadySaved }: { isAlreadySaved: boolean }) {
   const editor = new ProjectSettingsEditor(initialSettings);
-  const savedOpacities: number[] = [];
+  const savedOpacities: (number | null)[] = [];
   const saveSettings = vi.fn(async (settings: ProjectSettings) => {
     savedOpacities.push(settings.tracks[0].opacityPercentage);
   });

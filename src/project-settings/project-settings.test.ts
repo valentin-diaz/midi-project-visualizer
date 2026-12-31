@@ -1,3 +1,5 @@
+/** Checks the changes to the look of the tracks, and which ones are shown. */
+
 import { expect, it } from "vitest";
 import {
   changeTrack,
@@ -8,11 +10,18 @@ import {
 } from "./project-settings";
 
 function createTrack(visibleName: string): TrackSettings {
-  return { visibleName, color: "#559ee7", opacityPercentage: 100, isHidden: false };
+  return {
+    visibleName,
+    color: "#559ee7",
+    opacityPercentage: 100,
+    isHidden: false,
+    groupId: null,
+  };
 }
 
 const settings: ProjectSettings = {
   tracks: [createTrack("Violins"), createTrack("Violas"), createTrack("Cellos")],
+  groups: [],
 };
 
 function listHiddenStates({ tracks }: ProjectSettings): boolean[] {

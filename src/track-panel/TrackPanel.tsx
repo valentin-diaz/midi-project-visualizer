@@ -1,5 +1,8 @@
+/** The side panel where the user finds the tracks and changes how they look. */
+
 import { useMemo, useState } from "react";
 import type { MusicalWork } from "../midi/musical-work";
+import { findTrackGroup } from "../project-settings/compute-track-styles";
 import { getDefaultTrackName } from "../project-settings/create-default-project-settings";
 import { showAllTracks } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
@@ -14,7 +17,7 @@ interface TrackPanelProps {
 }
 
 export function TrackPanel({ work, editor }: TrackPanelProps) {
-  const { tracks } = useProjectSettings(editor);
+  const { tracks, groups } = useProjectSettings(editor);
   const [searchText, setSearchText] = useState("");
   const defaultNames = useMemo(
     () => work.tracks.map((_, trackIndex) => getDefaultTrackName(work, trackIndex)),
@@ -63,6 +66,7 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
             editor={editor}
             trackIndex={trackIndex}
             track={tracks[trackIndex]}
+            group={findTrackGroup(tracks[trackIndex], groups)}
             defaultName={defaultNames[trackIndex]}
             isOriginalNameShown={
               trackNames[trackIndex].visibleName !== trackNames[trackIndex].defaultName

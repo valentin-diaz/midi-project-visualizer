@@ -48,6 +48,8 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 - **Settings change only through `ProjectSettingsEditor`**, so that every change can
   be undone. They are plain data, and the `MusicalWork` never changes: it keeps
   what the MIDI file says.
+- **A track in a group keeps only what differs from it**: a color or opacity of `null` is
+  the group's. To know how a track looks, use `computeTrackStyle` or `computeTrackStyles`.
 - **Projects saved by older versions must keep opening.** Give each new setting a
   default in `createDefaultProjectSettings`. Don't rename a setting or change what its
   values mean. Don't change which tracks `readMusicalWork` returns, or their order:

@@ -5,7 +5,16 @@ import { changeTrack, type ProjectSettings } from "./project-settings";
 import { ProjectSettingsEditor } from "./project-settings-editor";
 
 const initialSettings: ProjectSettings = {
-  tracks: [{ visibleName: "Violins", color: "#559ee7", opacityPercentage: 100, isHidden: false }],
+  tracks: [
+    {
+      visibleName: "Violins",
+      color: "#559ee7",
+      opacityPercentage: 100,
+      isHidden: false,
+      groupId: null,
+    },
+  ],
+  groups: [],
 };
 
 function setOpacity(opacityPercentage: number) {
@@ -19,7 +28,7 @@ describe("ProjectSettingsEditor", () => {
     editor = new ProjectSettingsEditor(initialSettings);
   });
 
-  function getOpacity(): number {
+  function getOpacity(): number | null {
     return editor.getSettings().tracks[0].opacityPercentage;
   }
 
@@ -100,7 +109,7 @@ describe("ProjectSettingsEditor", () => {
   });
 
   it("tells about every change until asked to stop", () => {
-    const seenOpacities: number[] = [];
+    const seenOpacities: (number | null)[] = [];
     const stop = editor.subscribe(() => seenOpacities.push(getOpacity()));
 
     editor.apply(setOpacity(80));

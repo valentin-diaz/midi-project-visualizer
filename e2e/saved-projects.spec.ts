@@ -76,6 +76,8 @@ async function forgetNewerSettings(page: Page, projectName: string) {
     const project = projects.find(({ name }) => name === nameToFind);
     delete project.settings.tracks[0].opacityPercentage;
     delete project.settings.tracks[0].isHidden;
+    delete project.settings.tracks[0].groupId;
+    delete project.settings.groups;
     await waitFor(store.put(project));
     database.close();
   }, projectName);

@@ -1,9 +1,11 @@
 /** One track of the track panel, with the controls that change its look. */
 
 import { memo } from "react";
+import { computeTrackStyle } from "../project-settings/compute-track-styles";
 import {
   changeTrack,
   showOnlyTrack,
+  type TrackGroup,
   type TrackSettings,
 } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
@@ -17,6 +19,8 @@ interface TrackRowProps {
   editor: ProjectSettingsEditor;
   trackIndex: number;
   track: TrackSettings;
+  /** Null when the track is in no group. */
+  group: TrackGroup | null;
   defaultName: string;
   isOriginalNameShown: boolean;
 }
@@ -26,10 +30,12 @@ export const TrackRow = memo(function TrackRow({
   editor,
   trackIndex,
   track,
+  group,
   defaultName,
   isOriginalNameShown,
 }: TrackRowProps) {
-  const { visibleName, color, opacityPercentage, isHidden } = track;
+  const { visibleName, isHidden } = track;
+  const style = computeTrackStyle(track, group);
 
   function changeInOneStep(change: Partial<TrackSettings>) {
     editor.apply((settings) => changeTrack(settings, trackIndex, change));
@@ -45,12 +51,12 @@ export const TrackRow = memo(function TrackRow({
 
   return (
     <li
-      className={`flex flex-col gap-1 border-t border-outline px-3 py-2 ${isHidden ? "opacity-60" : ""}`}
+      className={`flex flex-col gap-1 border-t border-outline px-3 py-2 ${style.isHidden ? "opacity-60" : ""}`}
     >
       <div className="flex items-center gap-2">
         <TrackColorInput
           trackName={visibleName}
-          color={color}
+          color={style.color}
           onColorChange={(newColor) => changeContinuously({ color: newColor })}
           onColorChangeEnd={finishChange}
         />
@@ -81,7 +87,7 @@ export const TrackRow = memo(function TrackRow({
       )}
       <TrackOpacitySlider
         trackName={visibleName}
-        opacityPercentage={opacityPercentage}
+        opacityPercentage={style.opacityPercentage}
         onOpacityChange={(newOpacityPercentage) =>
           changeContinuously({ opacityPercentage: newOpacityPercentage })
         }
