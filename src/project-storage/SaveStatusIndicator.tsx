@@ -5,10 +5,7 @@ import type { ProjectAutosave } from "./project-autosave";
 
 /** Shows nothing after a failure: SaveFailureNotice explains it. */
 export function SaveStatusIndicator({ autosave }: { autosave: ProjectAutosave }) {
-  const hasUnsavedChanges = useSyncExternalStore(
-    autosave.subscribeToStatus,
-    autosave.hasUnsavedChanges,
-  );
+  const isUnsaved = useSyncExternalStore(autosave.subscribeToStatus, autosave.hasUnsavedChanges);
   const failure = useSyncExternalStore(autosave.subscribeToStatus, autosave.getFailure);
 
   if (failure) {
@@ -18,7 +15,7 @@ export function SaveStatusIndicator({ autosave }: { autosave: ProjectAutosave })
     // The fixed width keeps the icon still when the text changes.
     <p className="flex w-20 items-center gap-1.5 text-content-muted">
       <SaveIcon />
-      {hasUnsavedChanges ? "Saving" : "Saved"}
+      {isUnsaved ? "Saving" : "Saved"}
     </p>
   );
 }
