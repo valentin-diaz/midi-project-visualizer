@@ -1,3 +1,5 @@
+/** Checks the names, colors and other settings a work starts with. */
+
 import { expect, it } from "vitest";
 import { createDefaultProjectSettings } from "./create-default-project-settings";
 
@@ -20,14 +22,17 @@ it("starts with the names of the file and the given colors", () => {
         color: "#559ee7",
         opacityPercentage: 100,
         isHidden: false,
+        groupId: null,
       },
       {
         visibleName: "Track 2",
         color: "#e7cf55",
         opacityPercentage: 100,
         isHidden: false,
+        groupId: null,
       },
     ],
+    groups: [],
   });
 });
 

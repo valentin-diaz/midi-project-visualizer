@@ -1,3 +1,8 @@
+/**
+ * Chooses the settings a work starts with. They are used when importing a MIDI file, and
+ * to fill in what a project saved by an older version lacks.
+ */
+
 import type { MusicalWork } from "../midi/musical-work";
 import type { ProjectSettings } from "./project-settings";
 
@@ -12,7 +17,9 @@ export function createDefaultProjectSettings(
       color: getDefaultTrackColor(trackIndex),
       opacityPercentage: 100,
       isHidden: false,
+      groupId: null,
     })),
+    groups: [],
   };
 }
 

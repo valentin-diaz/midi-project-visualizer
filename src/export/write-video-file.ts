@@ -1,3 +1,5 @@
+/** Draws and encodes the whole video into the chosen file. The export worker uses it. */
+
 import {
   CanvasSource,
   Mp4OutputFormat,
@@ -6,6 +8,7 @@ import {
   StreamTarget,
   type StreamTargetChunk,
 } from "mediabunny";
+import { computeTrackStyles } from "../project-settings/compute-track-styles";
 import { createNoteTimeline } from "../video/piano-roll-layout";
 import { createPianoRollRenderer, createPianoRollScene } from "../video/piano-roll-renderer";
 import type { VideoExportRequest } from "./video-export-messages";
@@ -43,7 +46,7 @@ async function encodeVideo(
 ) {
   const { codec, width, height, framesPerSecond, bitsPerSecond } = videoExportSettings;
   const totalFrameCount = countVideoFrames(work.durationSeconds, framesPerSecond);
-  const scene = createPianoRollScene(createNoteTimeline(work), settings.tracks);
+  const scene = createPianoRollScene(createNoteTimeline(work), computeTrackStyles(settings));
 
   const canvas = new OffscreenCanvas(width, height);
   let hasLostGraphicsCard = false;

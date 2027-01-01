@@ -1,6 +1,8 @@
+/** Shows the video at the current position. The project screen uses it. */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MusicalWork } from "../midi/musical-work";
-import type { TrackSettings } from "../project-settings/project-settings";
+import type { TrackStyle } from "../project-settings/compute-track-styles";
 import { useAnimationFrame } from "../shared/use-animation-frame";
 import { createNoteTimeline } from "./piano-roll-layout";
 import {
@@ -12,16 +14,17 @@ import { videoTheme } from "./video-theme";
 
 interface PianoRollPreviewProps {
   work: MusicalWork;
-  tracks: readonly TrackSettings[];
+  /** One per track of the work. A new list prepares the scene again. */
+  trackStyles: readonly TrackStyle[];
   getPositionSeconds: () => number;
 }
 
-export function PianoRollPreview({ work, tracks, getPositionSeconds }: PianoRollPreviewProps) {
+export function PianoRollPreview({ work, trackStyles, getPositionSeconds }: PianoRollPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [renderer, setRenderer] = useState<PianoRollRenderer | null>(null);
   const [hasDrawingFailed, setHasDrawingFailed] = useState(false);
   const timeline = useMemo(() => createNoteTimeline(work), [work]);
-  const scene = useMemo(() => createPianoRollScene(timeline, tracks), [timeline, tracks]);
+  const scene = useMemo(() => createPianoRollScene(timeline, trackStyles), [timeline, trackStyles]);
 
   useEffect(() => {
     const container = containerRef.current;

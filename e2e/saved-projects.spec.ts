@@ -76,6 +76,8 @@ async function forgetNewerSettings(page: Page, projectName: string) {
     const project = projects.find(({ name }) => name === nameToFind);
     delete project.settings.tracks[0].opacityPercentage;
     delete project.settings.tracks[0].isHidden;
+    delete project.settings.tracks[0].groupId;
+    delete project.settings.groups;
     await waitFor(store.put(project));
     database.close();
   }, projectName);
@@ -609,4 +611,29 @@ test("lets the user work when the browser can't open the database", async ({ pag
     "Something went wrong, so your last changes are not saved.",
   );
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("keeps the groups of a project, and what its tracks have of their own", async ({ page }) => {
+  await page.goto("/");
+  await importDuet(page, "grouped");
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  await page.getByRole("button", { name: "Move to…" }).click();
+  await page.getByRole("menuitem", { name: "New group" }).click();
+  await expect(page.getByRole("textbox", { name: "Name of group Group 1" })).toBeFocused();
+  await page.keyboard.type("Strings");
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Color of group Strings").fill("#ff0000");
+  await page.getByLabel("Color of Cellos").fill("#0000ff");
+
+  await goToProjectList(page);
+  await page.reload();
+  await openProject(page, "grouped");
+
+  await expect(
+    page.getByRole("list", { name: "Tracks in Strings" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  await expectNoteColorInPreview(page, 72, [255, 0, 0]);
+  await expectNoteColorInPreview(page, 48, [0, 0, 255]);
+  await expect(page.getByRole("button", { name: "Use group color for Cellos" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use group color for Violins" })).toBeHidden();
 });

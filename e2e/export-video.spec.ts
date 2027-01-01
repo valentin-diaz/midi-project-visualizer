@@ -351,3 +351,33 @@ test("exports the colors, opacities and hidden tracks of the preview", async ({ 
   const hiddenTrackColor = await readNoteColorInVideo(page, 48);
   expect(measureColorDistance(hiddenTrackColor, BACKGROUND_COLOR)).toBeLessThan(allowedDistance);
 });
+
+test("exports the look that tracks take from their group", async ({ page }) => {
+  await openWork(page, 6);
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  await page.getByRole("button", { name: "Move to…" }).click();
+  await page.getByRole("menuitem", { name: "New group" }).click();
+  await expect(page.getByRole("textbox", { name: "Name of group Group 1" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Color of group Group 1").fill("#ff0000");
+  await page.getByRole("slider", { name: "Opacity of group Group 1" }).focus();
+  for (let pressCount = 0; pressCount < 3; pressCount += 1) {
+    await page.keyboard.press("PageDown");
+  }
+  await page.getByLabel("Color of Track from 48").fill("#0000ff");
+  // Red and blue at 70% over the background.
+  await expectNoteColorInPreview(page, 72, [182, 4, 5]);
+  await expectNoteColorInPreview(page, 48, [3, 4, 184]);
+
+  await startExport(page);
+  await expect(page.getByRole("alertdialog", { name: "Video exported" })).toBeVisible({
+    timeout: 150_000,
+  });
+
+  // The same margin as in the test above.
+  const allowedDistance = 20;
+  const inheritedColor = await readNoteColorInVideo(page, 72);
+  expect(measureColorDistance(inheritedColor, [182, 4, 5])).toBeLessThan(allowedDistance);
+  const ownColor = await readNoteColorInVideo(page, 48);
+  expect(measureColorDistance(ownColor, [3, 4, 184])).toBeLessThan(allowedDistance);
+});
