@@ -25,7 +25,7 @@ It is static: no server, no accounts, and no file leaves the user's computer.
 | `src/video/` | What the video looks like. Only `piano-roll-renderer.ts` imports `pixi.js` |
 | `src/project-settings/` | What the user decides about a work, with undo and redo. Only this folder imports `zustand` and `zundo` |
 | `src/project-storage/` | Keeps the projects in the browser and saves them on their own. Only this folder imports `dexie` |
-| `src/track-panel/` | The list where the user changes each track |
+| `src/track-panel/` | The list where the user changes each track and group |
 | `src/export/` | Turns a work into an MP4 file, in a worker. Only this folder imports `mediabunny` |
 | `src/playback/` | The current position, and its controls |
 | `src/frame-timing/` | The smoothness meter, shown with `?stats` in the address |

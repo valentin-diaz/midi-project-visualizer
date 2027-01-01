@@ -51,7 +51,7 @@ export const TrackRow = memo(function TrackRow({
 
   return (
     <li
-      className={`flex flex-col gap-1 border-t border-outline px-3 py-2 ${style.isHidden ? "opacity-60" : ""}`}
+      className={`flex flex-col gap-1 border-t border-outline py-2 pr-3 ${group ? "pl-6" : "pl-3"} ${style.isHidden ? "opacity-60" : ""}`}
     >
       <div className="flex items-center gap-2">
         <ColorInput
