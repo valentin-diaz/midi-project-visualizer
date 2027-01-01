@@ -1,12 +1,15 @@
 /** The bar above the tracks. It selects them, and offers what can be done with the selection. */
 
 import type { MouseEvent } from "react";
+import type { TrackGroup } from "../project-settings/project-settings";
 import { isRepeatedClick } from "../shared/is-repeated-click";
+import { MoveTracksMenu } from "./MoveTracksMenu";
 import { SelectionCheckbox } from "./SelectionCheckbox";
 
 const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
 
 interface TrackSelectionToolbarProps {
+  groups: readonly TrackGroup[];
   /** The tracks that match the search, or all of them, even in collapsed groups. */
   foundTrackIndexes: readonly number[];
   /** May include tracks that the search leaves out. */
@@ -15,14 +18,18 @@ interface TrackSelectionToolbarProps {
   onSelectionClear: () => void;
   /** Creates it with the selected tracks, or empty when there are none. */
   onGroupCreate: () => void;
+  /** Null takes the selected tracks out of their groups. */
+  onMove: (groupId: number | null) => void;
 }
 
 export function TrackSelectionToolbar({
+  groups,
   foundTrackIndexes,
   selectedTrackIndexes,
   onSelectionChange,
   onSelectionClear,
   onGroupCreate,
+  onMove,
 }: TrackSelectionToolbarProps) {
   const selectedFoundCount = foundTrackIndexes.filter((trackIndex) =>
     selectedTrackIndexes.has(trackIndex),
@@ -49,12 +56,16 @@ export function TrackSelectionToolbar({
       <p className="min-w-0 flex-1 text-content-muted text-sm">
         {selectedTrackIndexes.size > 0 ? `${selectedTrackIndexes.size} selected` : "Select all"}
       </p>
-      <button type="button" className={BUTTON_CLASSES} onClick={handleNewGroupClick}>
-        New group
-      </button>
-      {selectedTrackIndexes.size > 0 && (
-        <button type="button" className={BUTTON_CLASSES} onClick={onSelectionClear}>
-          Clear
+      {selectedTrackIndexes.size > 0 ? (
+        <>
+          <MoveTracksMenu groups={groups} onMoveToNewGroup={onGroupCreate} onMove={onMove} />
+          <button type="button" className={BUTTON_CLASSES} onClick={onSelectionClear}>
+            Clear
+          </button>
+        </>
+      ) : (
+        <button type="button" className={BUTTON_CLASSES} onClick={handleNewGroupClick}>
+          New group
         </button>
       )}
     </div>

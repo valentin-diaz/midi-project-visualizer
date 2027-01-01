@@ -246,9 +246,10 @@
 **Run:** auto (browser)
 **Steps:**
 1. Marcar «Select Violins» y presionar la flecha derecha: «0:05 / 0:10».
-2. Pulsar «Move to…». Presionar Inicio y luego la flecha derecha.
+2. Pulsar «Move to…». Presionar la flecha derecha y luego Inicio.
 3. Presionar Escape.
 **Expected:** tras 2, la posición sigue en «0:05 / 0:10». Tras 3, el menú se cierra, «Move to…» tiene el foco, se lee «1 selected» y «Undo» está desactivado.
+**Nota:** el orden de las teclas importa. Al revés, un menú que las dejara pasar iría a 0:00 y volvería a 0:05, y el caso pasaría igual. Corregido el 2027-01-01, al implementar el paso 8.
 
 ## Closing
 

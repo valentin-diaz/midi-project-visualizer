@@ -29,13 +29,19 @@ function getGroupNameInput(page: Page, groupName: string) {
   return page.getByRole("textbox", { name: `Name of group ${groupName}` });
 }
 
+/** Selects the tracks and chooses an option of the "Move to…" menu. */
+async function moveTracks(page: Page, trackNames: string[], destination: string) {
+  for (const trackName of trackNames) {
+    await page.getByRole("checkbox", { name: `Select ${trackName}` }).check();
+  }
+  await page.getByRole("button", { name: "Move to…" }).click();
+  await page.getByRole("menuitem", { name: destination }).click();
+}
+
 /** Puts violins and cellos in a red group called Strings. */
 async function createRedStrings(page: Page) {
   await page.getByLabel("Color of Violins").fill("#ff0000");
-  for (const trackName of ["Cellos", "Violins"]) {
-    await page.getByRole("checkbox", { name: `Select ${trackName}` }).check();
-  }
-  await page.getByRole("button", { name: "New group" }).click();
+  await moveTracks(page, ["Cellos", "Violins"], "New group");
   await expect(getGroupNameInput(page, "Group 1")).toBeFocused();
   await page.keyboard.type("Strings");
   await page.keyboard.press("Enter");
@@ -176,6 +182,42 @@ test("shows what a search finds inside a collapsed group", async ({ page }) => {
   await expect(hideCellosButton).toBeHidden();
 });
 
+test("moves tracks out of a group and into another, one step at a time", async ({ page }) => {
+  await createRedStrings(page);
+  const strings = page.getByRole("list", { name: "Tracks in Strings" });
+  const ungrouped = page.getByRole("list", { name: "Ungrouped tracks" });
+
+  await moveTracks(page, ["Violins", "Cellos"], "Ungrouped");
+  await expect(strings.getByRole("listitem")).toHaveCount(0);
+  await expect(ungrouped.getByRole("listitem")).toHaveCount(3);
+  await expectNoteColorInPreview(page, CELLO_PITCH, [255, 0, 0]);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(strings.getByRole("listitem")).toHaveCount(2);
+
+  await moveTracks(page, ["Flute"], "Strings");
+  await expect(strings.getByRole("listitem")).toHaveCount(3);
+  await expectNoteColorInPreview(page, FLUTE_PITCH, [255, 0, 0]);
+
+  await page.getByRole("button", { name: "Delete group Strings" }).click();
+  await expect(ungrouped.getByRole("listitem")).toHaveCount(3);
+  await expectNoteColorInPreview(page, FLUTE_PITCH, [255, 0, 0]);
+});
+
+test("groups tracks using only the keyboard", async ({ page }) => {
+  await page.getByRole("checkbox", { name: "Select Cellos" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Move to…" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "New group" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(getGroupNameInput(page, "Group 1")).toBeFocused();
+  await expect(
+    page.getByRole("list", { name: "Tracks in Group 1" }).getByRole("listitem"),
+  ).toHaveCount(1);
+});
+
 test("deletes only one group with a double click", async ({ page }) => {
   await createEmptyGroup(page, "Brass");
   await createEmptyGroup(page, "Winds");
@@ -268,5 +310,27 @@ test("only clears the selection with a double click", async ({ page }) => {
 
   await expect(violinsCheckbox).not.toBeChecked();
   await expect(page.getByRole("textbox", { name: "Name of group" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+test("moves through the menu without moving the playback, and closes it without changes", async ({
+  page,
+}) => {
+  const moveButton = page.getByRole("button", { name: "Move to…" });
+  await page.getByRole("checkbox", { name: "Select Violins" }).check();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("0:05 / 0:10")).toBeVisible();
+
+  await moveButton.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  // In this order: going to the start and then forward would end at the same place.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+
+  await expect(page.getByText("0:05 / 0:10")).toBeVisible();
+  await expect(moveButton).toBeFocused();
+  await expect(page.getByText("1 selected")).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
 });

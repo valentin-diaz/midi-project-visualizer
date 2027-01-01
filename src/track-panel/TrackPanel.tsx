@@ -6,7 +6,7 @@ import { findTrackGroup } from "../project-settings/compute-track-styles";
 import { getDefaultTrackName } from "../project-settings/create-default-project-settings";
 import { showAllTracks } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
-import { createGroup, getNextGroupId } from "../project-settings/track-groups";
+import { createGroup, getNextGroupId, moveTracksToGroup } from "../project-settings/track-groups";
 import { useProjectSettings } from "../project-settings/use-project-settings";
 import { createTrackColor } from "../video/track-colors";
 import { videoTheme } from "../video/video-theme";
@@ -95,6 +95,13 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
     clearSelection();
   }
 
+  function moveSelectedTracks(groupId: number | null) {
+    editor.apply((currentSettings) =>
+      moveTracksToGroup(currentSettings, [...selectedTrackIndexes], groupId),
+    );
+    clearSelection();
+  }
+
   return (
     <aside
       aria-label="Tracks"
@@ -119,11 +126,13 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
         </button>
       </div>
       <TrackSelectionToolbar
+        groups={groups}
         foundTrackIndexes={foundTrackIndexes}
         selectedTrackIndexes={selectedTrackIndexes}
         onSelectionChange={changeSelection}
         onSelectionClear={clearSelection}
         onGroupCreate={addGroup}
+        onMove={moveSelectedTracks}
       />
       {sections.length === 0 && <p className="px-3 pb-3 text-content-muted">No tracks match.</p>}
       <div className="min-h-0 flex-1 overflow-y-auto">
