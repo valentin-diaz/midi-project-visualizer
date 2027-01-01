@@ -218,6 +218,37 @@ test("groups tracks using only the keyboard", async ({ page }) => {
   ).toHaveCount(1);
 });
 
+test("keeps the own color and opacity of a track until it uses the group's again", async ({
+  page,
+}) => {
+  await createRedStrings(page);
+  const opacitySlider = page.getByRole("slider", { name: "Opacity of Cellos" });
+  const useGroupColorButton = page.getByRole("button", { name: "Use group color for Cellos" });
+  const useGroupOpacityButton = page.getByRole("button", { name: "Use group opacity for Cellos" });
+  await expect(useGroupColorButton).toBeHidden();
+  await expect(useGroupOpacityButton).toBeHidden();
+
+  await page.getByLabel("Color of Cellos").fill("#00ff00");
+  await opacitySlider.focus();
+  await page.keyboard.press("PageDown");
+  await expect(opacitySlider).toHaveAttribute("aria-valuenow", "90");
+  await page.getByLabel("Color of group Strings").fill("#0000ff");
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, [0, 0, 255]);
+  await expect(page.getByLabel("Color of Cellos")).toHaveValue("#00ff00");
+
+  await useGroupOpacityButton.click();
+  await expect(opacitySlider).toHaveAttribute("aria-valuenow", "100");
+  await expect(useGroupOpacityButton).toBeHidden();
+  await expectNoteColorInPreview(page, CELLO_PITCH, [0, 255, 0]);
+
+  await useGroupColorButton.click();
+  await expect(useGroupColorButton).toBeHidden();
+  await expectNoteColorInPreview(page, CELLO_PITCH, [0, 0, 255]);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expectNoteColorInPreview(page, CELLO_PITCH, [0, 255, 0]);
+});
+
 test("deletes only one group with a double click", async ({ page }) => {
   await createEmptyGroup(page, "Brass");
   await createEmptyGroup(page, "Winds");
@@ -333,4 +364,38 @@ test("moves through the menu without moving the playback, and closes it without 
   await expect(moveButton).toBeFocused();
   await expect(page.getByText("1 selected")).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+test("undoes a drag of the own opacity of a track, which takes the group's again", async ({
+  page,
+}) => {
+  await createRedStrings(page);
+  const cellosSlider = getOpacitySlider(page, "Cellos");
+  const useGroupOpacityButton = page.getByRole("button", { name: "Use group opacity for Cellos" });
+
+  expect(await dragOpacity(page, "Cellos")).toBeLessThan(80);
+  await expect(useGroupOpacityButton).toBeVisible();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(cellosSlider).toHaveAttribute("aria-valuenow", "100");
+  await expect(useGroupOpacityButton).toBeHidden();
+
+  await getOpacitySlider(page, "group Strings").focus();
+  await page.keyboard.press("PageDown");
+  await expect(cellosSlider).toHaveAttribute("aria-valuenow", "90");
+});
+
+test("returns only the color with a double click", async ({ page }) => {
+  await createRedStrings(page);
+  const cellosSlider = getOpacitySlider(page, "Cellos");
+  await page.getByLabel("Color of Cellos").fill("#00ff00");
+  await cellosSlider.focus();
+  await page.keyboard.press("PageDown");
+  await expect(cellosSlider).toHaveAttribute("aria-valuenow", "90");
+
+  await page.getByRole("button", { name: "Use group color for Cellos" }).dblclick();
+
+  await expect(page.getByLabel("Color of Cellos")).toHaveValue("#ff0000");
+  await expect(cellosSlider).toHaveAttribute("aria-valuenow", "90");
+  await expect(page.getByRole("button", { name: "Use group opacity for Cellos" })).toBeVisible();
 });

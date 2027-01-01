@@ -9,12 +9,14 @@ import {
   type TrackSettings,
 } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
+import { isRepeatedClick } from "../shared/is-repeated-click";
 import { NameInput } from "../shared/NameInput";
 import { ColorInput } from "./ColorInput";
 import { OpacitySlider } from "./OpacitySlider";
 import { SelectionCheckbox } from "./SelectionCheckbox";
 
 const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
+const RESTORE_BUTTON_CLASSES = "cursor-pointer text-accent text-sm underline";
 
 interface TrackRowProps {
   editor: ProjectSettingsEditor;
@@ -41,6 +43,8 @@ export const TrackRow = memo(function TrackRow({
 }: TrackRowProps) {
   const { visibleName, isHidden } = track;
   const style = computeTrackStyle(track, group);
+  const hasOwnColor = group !== null && track.color !== null;
+  const hasOwnOpacity = group !== null && track.opacityPercentage !== null;
 
   function changeInOneStep(change: Partial<TrackSettings>) {
     editor.apply((settings) => changeTrack(settings, trackIndex, change));
@@ -103,6 +107,36 @@ export const TrackRow = memo(function TrackRow({
         }
         onOpacityChangeEnd={finishChange}
       />
+      {(hasOwnColor || hasOwnOpacity) && (
+        // Below the slider, so that it doesn't move when this appears during a drag.
+        <div className="flex gap-4">
+          {hasOwnColor && (
+            <button
+              type="button"
+              aria-label={`Use group color for ${visibleName}`}
+              className={RESTORE_BUTTON_CLASSES}
+              onClick={() => changeInOneStep({ color: null })}
+            >
+              Use group color
+            </button>
+          )}
+          {hasOwnOpacity && (
+            <button
+              type="button"
+              aria-label={`Use group opacity for ${visibleName}`}
+              className={RESTORE_BUTTON_CLASSES}
+              onClick={(event) => {
+                // It moves to the place of "Use group color" when that one disappears.
+                if (!isRepeatedClick(event)) {
+                  changeInOneStep({ opacityPercentage: null });
+                }
+              }}
+            >
+              Use group opacity
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 });
