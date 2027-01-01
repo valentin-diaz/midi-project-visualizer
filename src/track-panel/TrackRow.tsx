@@ -12,6 +12,7 @@ import type { ProjectSettingsEditor } from "../project-settings/project-settings
 import { NameInput } from "../shared/NameInput";
 import { ColorInput } from "./ColorInput";
 import { OpacitySlider } from "./OpacitySlider";
+import { SelectionCheckbox } from "./SelectionCheckbox";
 
 const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
 
@@ -23,6 +24,8 @@ interface TrackRowProps {
   group: TrackGroup | null;
   defaultName: string;
   isOriginalNameShown: boolean;
+  isSelected: boolean;
+  onSelectionChange: (trackIndexes: readonly number[], isSelected: boolean) => void;
 }
 
 /** Memoized: dragging a control of one track must not redraw the other 99. */
@@ -33,6 +36,8 @@ export const TrackRow = memo(function TrackRow({
   group,
   defaultName,
   isOriginalNameShown,
+  isSelected,
+  onSelectionChange,
 }: TrackRowProps) {
   const { visibleName, isHidden } = track;
   const style = computeTrackStyle(track, group);
@@ -54,6 +59,11 @@ export const TrackRow = memo(function TrackRow({
       className={`flex flex-col gap-1 border-t border-outline py-2 pr-3 ${group ? "pl-6" : "pl-3"} ${style.isHidden ? "opacity-60" : ""}`}
     >
       <div className="flex items-center gap-2">
+        <SelectionCheckbox
+          label={`Select ${visibleName}`}
+          isChecked={isSelected}
+          onCheckedChange={(isChecked) => onSelectionChange([trackIndex], isChecked)}
+        />
         <ColorInput
           ownerName={visibleName}
           color={style.color}

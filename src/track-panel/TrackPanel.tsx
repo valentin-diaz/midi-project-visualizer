@@ -1,6 +1,6 @@
 /** The side panel where the user finds the tracks and changes how they look. */
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { MusicalWork } from "../midi/musical-work";
 import { findTrackGroup } from "../project-settings/compute-track-styles";
 import { getDefaultTrackName } from "../project-settings/create-default-project-settings";
@@ -14,6 +14,7 @@ import { arrangeTrackSections } from "./arrange-track-sections";
 import { findGroupsByName, findTracksByName } from "./find-tracks-by-name";
 import { GroupHeader } from "./GroupHeader";
 import { TrackRow } from "./TrackRow";
+import { TrackSelectionToolbar } from "./TrackSelectionToolbar";
 import { useValueHeldWhilePressing } from "./use-value-held-while-pressing";
 
 interface TrackPanelProps {
@@ -25,6 +26,7 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
   const settings = useProjectSettings(editor);
   const { tracks, groups } = settings;
   const [searchText, setSearchText] = useState("");
+  const [selectedTrackIndexes, setSelectedTrackIndexes] = useState<ReadonlySet<number>>(new Set());
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<ReadonlySet<number>>(new Set());
   /** The group whose name is ready to be written over, or null. */
   const [newGroupId, setNewGroupId] = useState<number | null>(null);
@@ -43,11 +45,31 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
     groupNames: groups.map(({ id, visibleName }) => ({ id, visibleName })),
   });
   const isSearching = searchText.trim() !== "";
+  const foundTrackIndexes = findTracksByName(trackNames, searchText);
   const sections = arrangeTrackSections(
     settings,
-    findTracksByName(trackNames, searchText),
+    foundTrackIndexes,
     findGroupsByName(groupNames, searchText),
   );
+
+  // Always the same function, so that selecting one track doesn't redraw the other rows.
+  const changeSelection = useCallback((trackIndexes: readonly number[], isSelected: boolean) => {
+    setSelectedTrackIndexes((previousTrackIndexes) => {
+      const newTrackIndexes = new Set(previousTrackIndexes);
+      for (const trackIndex of trackIndexes) {
+        if (isSelected) {
+          newTrackIndexes.add(trackIndex);
+        } else {
+          newTrackIndexes.delete(trackIndex);
+        }
+      }
+      return newTrackIndexes;
+    });
+  }, []);
+
+  function clearSelection() {
+    setSelectedTrackIndexes(new Set());
+  }
 
   function changeCollapsed(groupId: number, isCollapsed: boolean) {
     const newCollapsedGroupIds = new Set(collapsedGroupIds);
@@ -63,11 +85,14 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
     const groupId = getNextGroupId(editor.getSettings());
     // Continues the colors of the tracks, so that it looks different from all of them.
     const automaticColor = createTrackColor(tracks.length + groupId - 1, videoTheme.trackColors);
-    editor.apply((currentSettings) => createGroup(currentSettings, [], automaticColor));
+    editor.apply((currentSettings) =>
+      createGroup(currentSettings, [...selectedTrackIndexes], automaticColor),
+    );
     setNewGroupId(groupId);
     // A deleted group may have had the same id, and a search could leave the new one out.
     changeCollapsed(groupId, false);
     setSearchText("");
+    clearSelection();
   }
 
   return (
@@ -93,15 +118,13 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
           Show all
         </button>
       </div>
-      <div className="flex justify-end px-3 pb-3">
-        <button
-          type="button"
-          className="cursor-pointer rounded border border-outline px-2 py-0.5 text-sm"
-          onClick={addGroup}
-        >
-          New group
-        </button>
-      </div>
+      <TrackSelectionToolbar
+        foundTrackIndexes={foundTrackIndexes}
+        selectedTrackIndexes={selectedTrackIndexes}
+        onSelectionChange={changeSelection}
+        onSelectionClear={clearSelection}
+        onGroupCreate={addGroup}
+      />
       {sections.length === 0 && <p className="px-3 pb-3 text-content-muted">No tracks match.</p>}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {sections.map(({ group, trackIndexes }) => {
@@ -137,6 +160,8 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
                       isOriginalNameShown={
                         trackNames[trackIndex].visibleName !== trackNames[trackIndex].defaultName
                       }
+                      isSelected={selectedTrackIndexes.has(trackIndex)}
+                      onSelectionChange={changeSelection}
                     />
                   ))}
                 </ul>

@@ -7,6 +7,7 @@ import {
   createNoteOn,
   createTrackName,
 } from "../test-support/midi-file-builder";
+import { BACKGROUND_COLOR, expectNoteColorInPreview } from "../test-support/note-colors";
 
 const VIOLIN_PITCH = 72;
 const CELLO_PITCH = 48;
@@ -28,12 +29,45 @@ function getGroupNameInput(page: Page, groupName: string) {
   return page.getByRole("textbox", { name: `Name of group ${groupName}` });
 }
 
+/** Puts violins and cellos in a red group called Strings. */
+async function createRedStrings(page: Page) {
+  await page.getByLabel("Color of Violins").fill("#ff0000");
+  for (const trackName of ["Cellos", "Violins"]) {
+    await page.getByRole("checkbox", { name: `Select ${trackName}` }).check();
+  }
+  await page.getByRole("button", { name: "New group" }).click();
+  await expect(getGroupNameInput(page, "Group 1")).toBeFocused();
+  await page.keyboard.type("Strings");
+  await page.keyboard.press("Enter");
+  await expect(getGroupNameInput(page, "Strings")).toBeVisible();
+}
+
 async function createEmptyGroup(page: Page, groupName: string) {
   await page.getByRole("button", { name: "New group" }).click();
   await expect(page.getByRole("textbox", { name: "Name of group" }).last()).toBeFocused();
   await page.keyboard.type(groupName);
   await page.keyboard.press("Enter");
   await expect(getGroupNameInput(page, groupName)).toBeVisible();
+}
+
+function getOpacitySlider(page: Page, ownerName: string) {
+  return page.getByRole("slider", { name: `Opacity of ${ownerName}` });
+}
+
+/** Drags the slider to the left, and returns the opacity where it was released. */
+async function dragOpacity(page: Page, ownerName: string): Promise<number> {
+  const opacitySlider = getOpacitySlider(page, ownerName);
+  const thumbBox = await opacitySlider.boundingBox();
+  if (!thumbBox) {
+    throw new Error("The opacity slider is not visible.");
+  }
+  const startX = thumbBox.x + thumbBox.width / 2;
+  const startY = thumbBox.y + thumbBox.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX - 100, startY, { steps: 10 });
+  await page.mouse.up();
+  return Number(await opacitySlider.getAttribute("aria-valuenow"));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -88,6 +122,60 @@ test("finds an empty group by name, and creates another during a search", async 
   await expect(getGroupNameInput(page, "Group 2")).toBeFocused();
 });
 
+test("groups tracks with the look of the first one, and changes them together", async ({
+  page,
+}) => {
+  await createRedStrings(page);
+  await expect(page.getByRole("checkbox", { name: "Select Violins" })).not.toBeChecked();
+  await expectNoteColorInPreview(page, CELLO_PITCH, [255, 0, 0]);
+
+  await page.getByLabel("Color of group Strings").fill("#0000ff");
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, [0, 0, 255]);
+  await expectNoteColorInPreview(page, CELLO_PITCH, [0, 0, 255]);
+
+  await page.getByRole("button", { name: "Hide group Strings" }).click();
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, BACKGROUND_COLOR);
+  await expectNoteColorInPreview(page, CELLO_PITCH, BACKGROUND_COLOR);
+
+  await page.getByRole("button", { name: "Show only Cellos" }).click();
+  await expectNoteColorInPreview(page, CELLO_PITCH, [0, 0, 255]);
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, BACKGROUND_COLOR);
+});
+
+test("keeps the selection between searches, and selects all that is found", async ({ page }) => {
+  const searchInput = page.getByRole("searchbox", { name: "Search tracks" });
+  const selectAllCheckbox = page.getByRole("checkbox", { name: "Select all" });
+
+  await searchInput.fill("viol");
+  await selectAllCheckbox.check();
+  await searchInput.fill("cell");
+  await expect(selectAllCheckbox).not.toBeChecked();
+  await selectAllCheckbox.check();
+  await expect(page.getByText("2 selected")).toBeVisible();
+
+  await searchInput.fill("");
+  await expect(page.getByRole("checkbox", { name: "Select Flute" })).not.toBeChecked();
+  await expect(selectAllCheckbox).toHaveJSProperty("indeterminate", true);
+
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByText("2 selected")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+test("shows what a search finds inside a collapsed group", async ({ page }) => {
+  await createRedStrings(page);
+  const hideCellosButton = page.getByRole("button", { name: "Hide Cellos" });
+  await page.getByRole("button", { name: "Tracks of group Strings" }).click();
+  await expect(hideCellosButton).toBeHidden();
+
+  await page.getByRole("searchbox", { name: "Search tracks" }).fill("strings");
+  await expect(hideCellosButton).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide Flute" })).toBeHidden();
+
+  await page.getByRole("searchbox", { name: "Search tracks" }).fill("");
+  await expect(hideCellosButton).toBeHidden();
+});
+
 test("deletes only one group with a double click", async ({ page }) => {
   await createEmptyGroup(page, "Brass");
   await createEmptyGroup(page, "Winds");
@@ -111,4 +199,74 @@ test("leaves the focus in the search when a new group appears again", async ({ p
 
   await expect(getGroupNameInput(page, "Brass")).toBeVisible();
   await expect(searchInput).toBeFocused();
+});
+
+test("undoes a drag of the group opacity in one step, and doesn't undo collapsing", async ({
+  page,
+}) => {
+  await createRedStrings(page);
+  const collapseButton = page.getByRole("button", { name: "Tracks of group Strings" });
+
+  const draggedOpacity = await dragOpacity(page, "group Strings");
+  expect(draggedOpacity).toBeLessThan(80);
+  await expect(getOpacitySlider(page, "Cellos")).toHaveAttribute(
+    "aria-valuenow",
+    String(draggedOpacity),
+  );
+
+  await collapseButton.click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(getOpacitySlider(page, "group Strings")).toHaveAttribute("aria-valuenow", "100");
+  await expect(collapseButton).toHaveAttribute("aria-expanded", "false");
+
+  await collapseButton.click();
+  await expect(getOpacitySlider(page, "Cellos")).toHaveAttribute("aria-valuenow", "100");
+});
+
+test("shows only a group in one step, and shows everything after hiding it", async ({ page }) => {
+  await createRedStrings(page);
+  const showAllButton = page.getByRole("button", { name: "Show all" });
+
+  await page.getByRole("button", { name: "Show only group Strings" }).click();
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, [255, 0, 0]);
+  await expectNoteColorInPreview(page, CELLO_PITCH, [255, 0, 0]);
+  await expectNoteColorInPreview(page, FLUTE_PITCH, BACKGROUND_COLOR);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Hide Flute" })).toBeVisible();
+  await expect(showAllButton).toBeDisabled();
+
+  await page.getByRole("button", { name: "Hide group Strings" }).click();
+  await expect(showAllButton).toBeEnabled();
+  await showAllButton.click();
+  await expect(showAllButton).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Hide group Strings" })).toBeVisible();
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, [255, 0, 0]);
+});
+
+test("responds to a click on a track that also confirms the name of its group", async ({
+  page,
+}) => {
+  await createRedStrings(page);
+  const searchInput = page.getByRole("searchbox", { name: "Search tracks" });
+  await searchInput.fill("strings");
+
+  await getGroupNameInput(page, "Strings").fill("Brass");
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  await expect(page.getByText("No tracks match.")).toBeVisible();
+
+  await searchInput.fill("");
+  await expect(getGroupNameInput(page, "Brass")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+});
+
+test("only clears the selection with a double click", async ({ page }) => {
+  const violinsCheckbox = page.getByRole("checkbox", { name: "Select Violins" });
+  await violinsCheckbox.check();
+
+  await page.getByRole("button", { name: "Clear" }).dblclick();
+
+  await expect(violinsCheckbox).not.toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Name of group" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
 });
