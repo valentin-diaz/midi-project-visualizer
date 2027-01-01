@@ -399,3 +399,49 @@ test("returns only the color with a double click", async ({ page }) => {
   await expect(cellosSlider).toHaveAttribute("aria-valuenow", "90");
   await expect(page.getByRole("button", { name: "Use group opacity for Cellos" })).toBeVisible();
 });
+
+test("only moves the tracks with a double click in the menu", async ({ page }) => {
+  await createRedStrings(page);
+  await createEmptyGroup(page, "Brass");
+  await page.getByRole("checkbox", { name: "Select Flute" }).check();
+  await page.getByRole("button", { name: "Move to…" }).click();
+
+  // The opacity of the group is under this option.
+  await page.getByRole("menuitem", { name: "Strings" }).dblclick();
+
+  const strings = page.getByRole("list", { name: "Tracks in Strings" });
+  await expect(strings.getByRole("listitem")).toHaveCount(3);
+  await expect(getOpacitySlider(page, "group Strings")).toHaveAttribute("aria-valuenow", "100");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(strings.getByRole("listitem")).toHaveCount(2);
+});
+
+test("leaves the name of a new group ready after a double click in the menu", async ({ page }) => {
+  await page.getByRole("checkbox", { name: "Select Violins" }).check();
+  await page.getByRole("button", { name: "Move to…" }).click();
+  await page.getByRole("menuitem", { name: "New group" }).dblclick();
+
+  await expect(getGroupNameInput(page, "Group 1")).toBeFocused();
+  await page.keyboard.type("Strings");
+  await page.keyboard.press("Enter");
+  await expect(getGroupNameInput(page, "Strings")).toBeVisible();
+});
+
+test("keeps the focus in the panel after moving tracks with the keyboard", async ({ page }) => {
+  await createRedStrings(page);
+  await page.getByRole("checkbox", { name: "Select Flute" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Move to…" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "New group" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Strings" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(
+    page.getByRole("list", { name: "Tracks in Strings" }).getByRole("listitem"),
+  ).toHaveCount(3);
+  const selectAllCheckbox = page.getByRole("checkbox", { name: "Select all" });
+  await expect(selectAllCheckbox).toBeFocused();
+  await expect(selectAllCheckbox).not.toBeChecked();
+});

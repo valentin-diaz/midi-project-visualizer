@@ -1,6 +1,6 @@
 /** The bar above the tracks. It selects them, and offers what can be done with the selection. */
 
-import type { MouseEvent } from "react";
+import { type MouseEvent, useRef } from "react";
 import type { TrackGroup } from "../project-settings/project-settings";
 import { isRepeatedClick } from "../shared/is-repeated-click";
 import { MoveTracksMenu } from "./MoveTracksMenu";
@@ -31,6 +31,7 @@ export function TrackSelectionToolbar({
   onGroupCreate,
   onMove,
 }: TrackSelectionToolbarProps) {
+  const selectAllRef = useRef<HTMLInputElement>(null);
   const selectedFoundCount = foundTrackIndexes.filter((trackIndex) =>
     selectedTrackIndexes.has(trackIndex),
   ).length;
@@ -44,9 +45,17 @@ export function TrackSelectionToolbar({
     }
   }
 
+  // The menu disappears with the selection. Without this, the keyboard would go back to the
+  // top of the page.
+  function handleMove(groupId: number | null) {
+    onMove(groupId);
+    selectAllRef.current?.focus();
+  }
+
   return (
     <div className="flex items-center gap-2 px-3 pb-3">
       <SelectionCheckbox
+        ref={selectAllRef}
         label="Select all"
         isChecked={areAllSelected}
         isPartlyChecked={selectedFoundCount > 0 && !areAllSelected}
@@ -58,7 +67,7 @@ export function TrackSelectionToolbar({
       </p>
       {selectedTrackIndexes.size > 0 ? (
         <>
-          <MoveTracksMenu groups={groups} onMoveToNewGroup={onGroupCreate} onMove={onMove} />
+          <MoveTracksMenu groups={groups} onMoveToNewGroup={onGroupCreate} onMove={handleMove} />
           <button type="button" className={BUTTON_CLASSES} onClick={onSelectionClear}>
             Clear
           </button>
