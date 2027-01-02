@@ -24,6 +24,7 @@ Source: request in the chat.
 - **La posición y el historial de deshacer no se conservan.** Ya se decidió en el paso 4. (Resumen aprobado por el usuario.)
 - **Mientras se reabre, la zona central queda vacía.** Evita que la lista aparezca y desaparezca. (Resumen aprobado por el usuario.)
 - **Si el navegador bloquea `sessionStorage`, la app funciona como hoy.** (Resumen aprobado por el usuario.)
+- **Si el proyecto ya no existe, se acepta que el aviso diga «It was not deleted».** Es un caso raro, y evitarlo exige distinguir un error nuevo. (2027-01-02, test plan)
 
 ## Approach
 
@@ -37,9 +38,10 @@ Un módulo pequeño recuerda el id. `useOpenProject` lo actualiza cada vez que c
 
 ## Risks and open items
 
-- **Risk:** se recarga justo después de un cambio y el guardado no alcanza a terminar → el riesgo ya existe desde el paso 4. Aquí se nota antes, porque el proyecto reaparece solo. El paso 1 lo comprueba recargando varias veces.
+- **Risk:** se recarga justo después de un cambio y el guardado no alcanza a terminar → el riesgo ya existe desde el paso 4. Aquí se nota antes, porque el proyecto reaparece solo. El paso 1 lo mide recargando varias veces. En la app sin esta función, al recargar al instante, el último cambio se conservó 20 de 20 veces con «duet», 9 de 20 con `stress-test.mid`, y ninguna de 40 con la CPU 6 veces más lenta. (2027-01-02, test plan)
 - **Risk:** la página nueva pide el proyecto antes de que el navegador libere el de la página anterior → `reserveProject` ya espera hasta 500 ms. Ver «Known uncertainty» del paso 1.
 - **Risk:** un proyecto que nunca se guardó, por ejemplo por falta de espacio, no se puede reabrir. El aviso dice «It was not deleted», que ahí no es exacto → se acepta: el navegador ya pregunta antes de recargar si el último guardado falló.
+- **Risk:** el aviso tampoco es exacto si el proyecto se eliminó. Por ejemplo, se cierra su pestaña, se elimina desde otra y se restaura la primera → se acepta: ver «Agreed decisions».
 - **Risk:** un proyecto que rompiera la app al mostrarse volvería a abrirse en cada recarga → una pestaña nueva parte en la lista.
 
 ## Files
@@ -113,8 +115,9 @@ Hoy, una recarga obliga a buscar el proyecto en la lista y abrirlo otra vez.
   - Con dos proyectos importados, recargar vuelve al segundo; tras **Projects**, recargar deja la lista.
   - Sin su archivo MIDI, recargar muestra la lista con el aviso; otra recarga, la lista sin aviso.
   - Una pestaña duplicada muestra la lista y «This project is open in another tab.», y la original sigue con su proyecto. La duplicación se imita copiando todo el `sessionStorage` a otra pestaña y recargándola, sin escribir la clave en la prueba.
-  - La lista no aparece en ningún momento mientras se reabre el proyecto. Hay que observar el documento desde antes de que parta la app (`addInitScript`): comprobarlo al final no detectaría un parpadeo.
+  - La lista no aparece en ningún momento mientras se reabre el proyecto. Hay que observar el documento desde antes de que parta la app (`addInitScript`): comprobarlo al final no detectaría un parpadeo. También hay que demorar la lectura del proyecto: la lista no dibuja nada mientras carga, y con una reapertura rápida el error podría no verse (T8 del plan de pruebas).
   - Con `sessionStorage` bloqueado (leer `window.sessionStorage` lanza un `SecurityError`), se puede importar, y recargar muestra la lista con el proyecto.
+  - Las demás están en el plan de pruebas, `2027-01-02-1552-seguir-en-el-proyecto-al-recargar-tests.md`: salir sin guardar (T5), cancelar una importación (T6), una importación que falla (T7), y recargar o importar mientras se reabre (T9 y T10).
 
 **Docs:** en «Agreed decisions» del roadmap, una línea nueva: al recargar se vuelve al proyecto abierto en esa pestaña, y una pestaña nueva parte en la lista; reemplaza lo decidido en el paso 4; enlaza este plan y lleva la fecha de la implementación. No se agrega ni se renumera ningún paso. El plan del paso 4 no se toca: cuenta lo que se decidió entonces.
 
@@ -126,16 +129,16 @@ Hoy, una recarga obliga a buscar el proyecto en la lista y abrirlo otra vez.
 - **Por qué no `localStorage`.** Lo comparten todas las pestañas: una nueva intentaría abrir el proyecto de otra y solo mostraría un aviso.
 - **Por qué hay que atrapar errores.** Si el usuario bloquea los datos del sitio, el solo hecho de leer `window.sessionStorage` lanza un error. Sin atraparlo, la app quedaría en blanco, cuando hoy permite trabajar sin guardar.
 
-**Known uncertainty.** Leyendo el código no se puede saber si el navegador libera siempre la reserva de la página anterior en menos de 500 ms. Lo comprueba la recarga repetida del Verify 3. Si aparece «This project is open in another tab.» sin otra pestaña, hay que detenerse e informar al usuario antes de alargar la espera: también retrasaría el aviso cuando el proyecto sí está en otra pestaña.
+**Known uncertainty.** Leyendo el código no se puede saber si el navegador libera siempre la reserva de la página anterior en menos de 500 ms. En 80 recargas de la app sin esta función, llegó siempre en 275 ms o menos, incluso con la CPU 6 veces más lenta (2027-01-02, test plan). Con la función ya hecha, lo comprueba la recarga repetida del Verify 3. Si aparece «This project is open in another tab.» sin otra pestaña, hay que detenerse e informar al usuario antes de alargar la espera: también retrasaría el aviso cuando el proyecto sí está en otra pestaña.
 
 **Verify:**
 1. `auto (command)` — `npm run check` → sin errores de tipos ni de linter, y todas las pruebas unitarias pasan.
 2. `auto (command)` — `npm run test:e2e -- saved-projects project-autosave` → pasan todas, incluidas las nuevas.
-3. `auto (browser)` — recargar 10 veces justo después de un cambio, en un perfil temporal.
-   - **Needs:** la app en http://localhost:5173.
-   - **Consequences:** crea un proyecto en IndexedDB y guarda su id en `sessionStorage`, ambos en el perfil temporal. Sistemas externos: none.
+3. `auto (browser)` — recargar 10 veces justo después de un cambio, con «duet» y con `stress-test.mid`, en perfiles temporales. Es T12 del plan de pruebas.
+   - **Needs:** la app en http://localhost:5173, Chrome real y `stress-test.mid`.
+   - **Consequences:** crea un proyecto en IndexedDB y guarda su id en `sessionStorage`, en cada perfil temporal. Sistemas externos: none.
    - **Undo:** not needed.
-   - **Steps:** 1. Importa el MIDI «duet» y espera a ver **Saved**. Expected: «duet · 2 tracks · 0:10». 2. Pulsa **Hide Cellos** o **Show Cellos**, el que esté, y recarga de inmediato, 10 veces. Expected: cada vez vuelve el proyecto, sin avisos. Anota en cuántas se conservó el último cambio; si se pierde en alguna, se informa al usuario, porque es el riesgo que existe desde el paso 4.
+   - **Steps:** 1. Importa el MIDI «duet» y espera a ver **Saved**. Expected: «duet · 2 tracks · 0:10». 2. Pulsa **Play**, luego **Hide Cellos** o **Show Cellos**, el que esté, y recarga de inmediato, 10 veces. Expected: cada vez vuelve el proyecto, sin avisos. Anota en cuántas se conservó el último cambio; si se pierde en alguna, se informa al usuario, porque es el riesgo que existe desde el paso 4. 3. En otro perfil, repite 1 y 2 con `stress-test.mid`, el botón **Hide** o **Show** de «Track 1» y la CPU 6 veces más lenta. Expected: lo mismo, con el proyecto «stress-test».
    - **Look yourself at:** si el momento vacío al recargar se siente natural.
 4. `manual (happy path)` — seguir en el proyecto al recargar.
    - **Steps:** 1. Abre http://localhost:5173 e importa un MIDI. You should see: el proyecto. 2. Cambia el color de una pista, espera a ver **Saved** y pulsa F5. You should see: el mismo proyecto con el color nuevo, en 0:00, sin pasar por la lista. 3. Pulsa **Projects** y luego F5. You should see: la lista. 4. Abre el proyecto, y abre http://localhost:5173 en una pestaña nueva. You should see: la lista en la pestaña nueva. 5. Duplica la pestaña del proyecto. You should see: en la copia, la lista con «This project is open in another tab.».
