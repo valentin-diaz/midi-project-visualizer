@@ -21,9 +21,11 @@ import { useValueHeldWhilePressing } from "./use-value-held-while-pressing";
 interface TrackPanelProps {
   work: MusicalWork;
   editor: ProjectSettingsEditor;
+  /** Tells when the window with the range of the selected tracks opens and closes. */
+  onNoteRangeOpenChange: (isOpen: boolean) => void;
 }
 
-export function TrackPanel({ work, editor }: TrackPanelProps) {
+export function TrackPanel({ work, editor, onNoteRangeOpenChange }: TrackPanelProps) {
   const settings = useProjectSettings(editor);
   const { tracks, groups } = settings;
   const [searchText, setSearchText] = useState("");
@@ -145,6 +147,7 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
         onMove={moveSelectedTracks}
         sharedLimits={findSharedLimits(settings, [...selectedTrackIndexes])}
         onValidRangeChange={changeSelectedValidRanges}
+        onNoteRangeOpenChange={onNoteRangeOpenChange}
       />
       {sections.length === 0 && <p className="px-3 pb-3 text-content-muted">No tracks match.</p>}
       <div className="min-h-0 flex-1 overflow-y-auto">

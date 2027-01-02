@@ -25,6 +25,7 @@ interface TrackSelectionToolbarProps {
   sharedLimits: Partial<PitchLimits>;
   /** Changes the range of the selected tracks, which stay selected. */
   onValidRangeChange: (change: Partial<PitchLimits>) => void;
+  onNoteRangeOpenChange: (isOpen: boolean) => void;
 }
 
 export function TrackSelectionToolbar({
@@ -37,6 +38,7 @@ export function TrackSelectionToolbar({
   onMove,
   sharedLimits,
   onValidRangeChange,
+  onNoteRangeOpenChange,
 }: TrackSelectionToolbarProps) {
   const selectAllRef = useRef<HTMLInputElement>(null);
   const selectedFoundCount = foundTrackIndexes.filter((trackIndex) =>
@@ -75,7 +77,11 @@ export function TrackSelectionToolbar({
       {selectedTrackIndexes.size > 0 ? (
         <>
           <MoveTracksMenu groups={groups} onMoveToNewGroup={onGroupCreate} onMove={handleMove} />
-          <NoteRangePopover sharedLimits={sharedLimits} onValidRangeChange={onValidRangeChange} />
+          <NoteRangePopover
+            sharedLimits={sharedLimits}
+            onValidRangeChange={onValidRangeChange}
+            onOpenChange={onNoteRangeOpenChange}
+          />
           <button type="button" className={BUTTON_CLASSES} onClick={onSelectionClear}>
             Clear
           </button>

@@ -433,6 +433,32 @@ test("forgets the written range when a click on another control closes its windo
   await expect(undoButton).toBeDisabled();
 });
 
+test("doesn't undo the project while the window of the notes is open", async ({ page }) => {
+  const lowestOfSelection = getLowestNoteInput(page, "the selected tracks");
+  const applyButton = page.getByRole("button", { name: "Apply" });
+  await getLowestNoteInput(page, "Violins").fill("G2");
+  await getLowestNoteInput(page, "Violins").press("Enter");
+  await page.getByRole("checkbox", { name: "Select Violins" }).check();
+  await page.getByRole("button", { name: "Notes…" }).click();
+  await expect(lowestOfSelection).toBeFocused();
+
+  // Enter takes the focus out of the field, so these keys no longer undo its text.
+  await page.keyboard.type("c2");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+z");
+  await applyButton.focus();
+  await page.keyboard.press("Control+z");
+
+  await expect(lowestOfSelection).toHaveValue("C2");
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("G2");
+
+  // Once it closes, the shortcut works again.
+  await applyButton.press("Enter");
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("C2");
+  await page.keyboard.press("Control+z");
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("G2");
+});
+
 test("keeps the selection bar on one line with 100 tracks, and its window on the screen", async ({
   page,
 }) => {

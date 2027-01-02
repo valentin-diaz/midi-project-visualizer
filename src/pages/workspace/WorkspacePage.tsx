@@ -3,6 +3,7 @@
  * the track panel.
  */
 
+import { useState } from "react";
 import { FrameTimingOverlay, isFrameTimingRequested } from "../../frame-timing/FrameTimingOverlay";
 import type { OpenProject } from "../../open-project/open-project";
 import { PlaybackControls } from "../../playback/PlaybackControls";
@@ -22,7 +23,9 @@ interface WorkspacePageProps {
 export function WorkspacePage({ project, areShortcutsEnabled }: WorkspacePageProps) {
   const { id, work, clock, settingsEditor, autosave } = project;
   const settings = useProjectSettings(settingsEditor);
-  useUndoShortcuts(settingsEditor, areShortcutsEnabled);
+  const [isNoteRangeOpen, setIsNoteRangeOpen] = useState(false);
+  // That window starts from the limits of the tracks, which must not change behind it.
+  useUndoShortcuts(settingsEditor, areShortcutsEnabled && !isNoteRangeOpen);
   useSaveBeforeLeaving(autosave);
   return (
     <div className="flex min-h-0 flex-1 gap-4">
@@ -36,7 +39,12 @@ export function WorkspacePage({ project, areShortcutsEnabled }: WorkspacePagePro
         <KeyboardRangeControls key={id} work={work} settings={settings} editor={settingsEditor} />
         {isFrameTimingRequested() && <FrameTimingOverlay clock={clock} />}
       </div>
-      <TrackPanel key={id} work={work} editor={settingsEditor} />
+      <TrackPanel
+        key={id}
+        work={work}
+        editor={settingsEditor}
+        onNoteRangeOpenChange={setIsNoteRangeOpen}
+      />
     </div>
   );
 }
