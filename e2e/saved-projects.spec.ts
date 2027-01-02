@@ -11,6 +11,13 @@ import { expectNoteColorInPreview } from "../test-support/note-colors";
 
 const EMPTY_LIST_TEXT = "Import a MIDI file, or drop it here.";
 
+/** What `holdProjectReading` and `watchForProjectList` add to the page. */
+interface PageWithTools {
+  isReading?: boolean;
+  finishReading: () => void;
+  wasListShown?: boolean;
+}
+
 const DUET_BYTES = createMidiFileBytes([
   [createTrackName("Violins"), createNoteOn(0, 72), createNoteOff(9600, 72)],
   [createTrackName("Cellos"), createNoteOn(0, 48), createNoteOff(9600, 48)],
@@ -23,6 +30,21 @@ async function importDuet(page: Page, projectName: string) {
     buffer: Buffer.from(DUET_BYTES),
   });
   await expect(page.getByText(`${projectName} · 2 tracks · 0:10`)).toBeVisible();
+}
+
+async function importAndSaveDuet(page: Page, projectName: string) {
+  await importDuet(page, projectName);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+}
+
+async function expectProjectShown(page: Page, projectName: string) {
+  await expect(page.getByText(`${projectName} · 2 tracks · 0:10`)).toBeVisible();
+  await expect(page.getByRole("alert")).toBeHidden();
+}
+
+async function expectListShown(page: Page, projectNames: string[]) {
+  await expect(page.getByRole("heading", { name: "Projects", level: 2 })).toBeVisible();
+  await expectProjectNames(page, projectNames);
 }
 
 async function goToProjectList(page: Page) {
@@ -133,6 +155,51 @@ async function failSomeSaves(page: Page, tableName: string, projectName?: string
   );
 }
 
+/**
+ * From the next load on, every file the app reads waits for `finishReading`, so that opening
+ * a project lasts as long as the test needs.
+ */
+async function holdProjectReading(page: Page) {
+  await page.addInitScript(() => {
+    const pageWithTools = window as unknown as PageWithTools;
+    const readBytes = Blob.prototype.arrayBuffer;
+    const readingAllowed = new Promise<void>((resolve) => {
+      pageWithTools.finishReading = resolve;
+    });
+    Blob.prototype.arrayBuffer = async function () {
+      pageWithTools.isReading = true;
+      await readingAllowed;
+      return readBytes.call(this);
+    };
+  });
+}
+
+async function expectProjectBeingRead(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as PageWithTools).isReading))
+    .toBe(true);
+}
+
+async function finishReading(page: Page) {
+  await page.evaluate(() => (window as unknown as PageWithTools).finishReading());
+}
+
+/** From the next load on, notes whether the list appears, even for an instant. */
+async function watchForProjectList(page: Page) {
+  await page.addInitScript((emptyListText) => {
+    const pageWithTools = window as unknown as PageWithTools;
+    pageWithTools.wasListShown = false;
+    new MutationObserver(() => {
+      const hasListTitle = [...document.querySelectorAll("h2")].some(
+        ({ textContent }) => textContent === "Projects",
+      );
+      if (hasListTitle || document.body?.textContent?.includes(emptyListText)) {
+        pageWithTools.wasListShown = true;
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  }, EMPTY_LIST_TEXT);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(EMPTY_LIST_TEXT)).toBeVisible();
@@ -151,8 +218,8 @@ test("keeps a project as it was after reloading", async ({ page }) => {
   await page.waitForTimeout(1000);
 
   await page.reload();
-  await openProject(page, "duet");
 
+  await expectProjectShown(page, "duet");
   await expect(page.getByLabel("Color of Solo")).toHaveValue("#ff0000");
   await expect(page.getByText("Originally Violins")).toBeVisible();
   await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
@@ -162,6 +229,196 @@ test("keeps a project as it was after reloading", async ({ page }) => {
   );
   await expect(page.getByText("0:00 / 0:10")).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+test("shows after reloading what was last on the screen", async ({ page }) => {
+  await importDuet(page, "first");
+  await importAndSaveDuet(page, "second");
+  await page.reload();
+  await expectProjectShown(page, "second");
+
+  await goToProjectList(page);
+  await page.reload();
+  await expectListShown(page, ["second", "first"]);
+  await expect(page.getByRole("alert")).toBeHidden();
+
+  await openProject(page, "first");
+  await page.reload();
+  await expectProjectShown(page, "first");
+});
+
+test("explains once that the project can't be opened after reloading", async ({ page }) => {
+  await importAndSaveDuet(page, "duet");
+  await loseMidiFile(page, "duet");
+
+  await page.reload();
+  await expectListShown(page, ["duet"]);
+  await expect(page.getByRole("alert")).toHaveText(
+    "This project can't be opened. It was not deleted, and your other projects are not affected.",
+  );
+
+  await page.reload();
+  await expectListShown(page, ["duet"]);
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("starts a new tab in the list, and leaves the project to the tab that was duplicated", async ({
+  page,
+  context,
+}) => {
+  await importAndSaveDuet(page, "duet");
+  const otherPage = await context.newPage();
+  await otherPage.goto("/");
+  await expectListShown(otherPage, ["duet"]);
+  await expect(otherPage.getByRole("alert")).toBeHidden();
+
+  // The browser gives a duplicated tab a copy of the session storage.
+  const sessionEntries = await page.evaluate(() => Object.entries(sessionStorage));
+  await otherPage.evaluate((entries) => {
+    for (const [key, value] of entries) {
+      sessionStorage.setItem(key, value);
+    }
+  }, sessionEntries);
+  await otherPage.reload();
+  await expectListShown(otherPage, ["duet"]);
+  await expect(otherPage.getByRole("alert")).toHaveText("This project is open in another tab.");
+
+  await page.reload();
+  await expectProjectShown(page, "duet");
+});
+
+test("stays in the list after reloading when the project was left without saving", async ({
+  page,
+}) => {
+  await importAndSaveDuet(page, "duet");
+  await setStorageFull(page, true);
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  await expect(page.getByRole("alert")).toContainText("There is no space left");
+  await page.getByRole("button", { name: "Projects" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Leave without saving?" })
+    .getByRole("button", { name: "Leave without saving" })
+    .click();
+  await expectListShown(page, ["duet"]);
+
+  await page.reload();
+
+  await expectListShown(page, ["duet"]);
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("stays in the project after reloading when an import was canceled", async ({ page }) => {
+  const notice = page.getByRole("alert").filter({ hasText: "There is no space left" });
+  await importAndSaveDuet(page, "duet");
+  await setStorageFull(page, true);
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+  await expect(notice).toBeVisible();
+  await page.getByLabel("MIDI file").setInputFiles({
+    name: "canceled.mid",
+    mimeType: "audio/midi",
+    buffer: Buffer.from(DUET_BYTES),
+  });
+  await page
+    .getByRole("alertdialog", { name: "Leave without saving?" })
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await setStorageFull(page, false);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+  await page.reload();
+
+  await expectProjectShown(page, "duet");
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+});
+
+test("stays in the project after reloading when an import failed", async ({ page }) => {
+  await importAndSaveDuet(page, "duet");
+  await page.getByLabel("MIDI file").setInputFiles({
+    name: "broken.mid",
+    mimeType: "audio/midi",
+    buffer: Buffer.from("not a midi file"),
+  });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText("duet · 2 tracks · 0:10")).toBeVisible();
+
+  await page.reload();
+
+  await expectProjectShown(page, "duet");
+});
+
+test("never shows the list while it opens the project again", async ({ page }) => {
+  await importAndSaveDuet(page, "duet");
+  await holdProjectReading(page);
+  await watchForProjectList(page);
+
+  await page.reload();
+  await expectProjectBeingRead(page);
+  // Gives the list time to read the projects and appear, if it were there.
+  await page.waitForTimeout(500);
+  await expect(page.locator("main > *")).toHaveCount(0);
+
+  await finishReading(page);
+  await expectProjectShown(page, "duet");
+  expect(await page.evaluate(() => (window as unknown as PageWithTools).wasListShown)).toBe(false);
+});
+
+test("opens the project again when reloading before it finished opening", async ({ page }) => {
+  await importAndSaveDuet(page, "duet");
+  await holdProjectReading(page);
+
+  await page.reload();
+  await expectProjectBeingRead(page);
+  await page.reload();
+  await expectProjectBeingRead(page);
+  await finishReading(page);
+
+  await expectProjectShown(page, "duet");
+});
+
+test("ignores an import while it opens the project again", async ({ page }) => {
+  await importAndSaveDuet(page, "duet");
+  await holdProjectReading(page);
+
+  await page.reload();
+  await expectProjectBeingRead(page);
+  await expect(page.getByRole("button", { name: "Import MIDI" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Projects" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Export video" })).toBeHidden();
+  await page.getByLabel("MIDI file").setInputFiles({
+    name: "ignored.mid",
+    mimeType: "audio/midi",
+    buffer: Buffer.from(DUET_BYTES),
+  });
+  await finishReading(page);
+  await expectProjectShown(page, "duet");
+
+  await goToProjectList(page);
+  await expectProjectNames(page, ["duet"]);
+});
+
+test("works without remembering the project when the browser blocks the session storage", async ({
+  page,
+}) => {
+  const pageErrors: Error[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "sessionStorage", {
+      get() {
+        throw new DOMException("Blocked.", "SecurityError");
+      },
+    });
+  });
+  await page.reload();
+  await expect(page.getByText(EMPTY_LIST_TEXT)).toBeVisible();
+
+  await importAndSaveDuet(page, "duet");
+  await expectProjectShown(page, "duet");
+  await page.reload();
+
+  await expectListShown(page, ["duet"]);
+  await expect(page.getByRole("alert")).toBeHidden();
+  expect(pageErrors).toEqual([]);
 });
 
 test("saves at once when going back to the list, and puts the last changed first", async ({
