@@ -31,6 +31,8 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 6.
   4. Si el grave supera al agudo, el otro extremo se mueve a la misma nota.
   5. El rango es de la pista: no se hereda del grupo ni cambia al moverla.
   6. Cada fila del panel crece una línea.
+- **Al entrar a un campo de nota se selecciona todo su texto**, así que lo escrito reemplaza la nota anterior. (2027-01-01, test plan)
+- **En «Notes…», Enter solo confirma la nota del campo.** La ventana sigue abierta, y los cambios se aplican con «Apply». (2027-01-01, test plan)
 - **Detalles decididos al escribir el plan, por confirmar al revisarlo:**
   - Un extremo que nadie fijó se ve en un color más suave.
   - Las notas se muestran con sostenidos: escribir `Db2` deja `C#2`.
@@ -1114,7 +1116,7 @@ Aparece la primera parte visible: qué parte del teclado se ve, cuántas notas q
 Es el paso más largo, unas 380 líneas, y casi la mitad son pruebas. No se divide porque los campos solos no se podrían probar en la app. Conviene leerlo en este orden: `PitchRangeInputs`, `KeyboardRangeControls` y, al final, los recorridos.
 
 **What we'll implement:**
-- `PitchRangeInputs`: los dos campos de un rango. Confirma al salir o con Enter, y Escape restaura. Lo usarán también las pistas.
+- `PitchRangeInputs`: los dos campos de un rango. Al entrar selecciona el texto, confirma al salir o con Enter, y Escape restaura. Lo usarán también las pistas.
 - `KeyboardRangeControls`: los campos del teclado, «Fit to notes» y el aviso, en una sola línea.
 - La barra en `WorkspacePage`, bajo los controles de reproducción.
 - `note-colors.ts` ubica notas con otro rango del teclado, y los primeros recorridos de `note-ranges.spec.ts`.
@@ -1212,6 +1214,8 @@ function PitchInput({ label, pitch, isAutomatic, onPitchChange }: PitchInputProp
       value={writtenText ?? noteName}
       spellCheck={false}
       className={`w-14 rounded border border-outline bg-surface px-1.5 py-0.5 text-center ${isAutomatic ? "text-content-muted" : ""}`}
+      // A click would leave the cursor inside the old name, and mix it with the new one.
+      onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => setWrittenText(event.target.value)}
       onKeyDown={handleKeyDown}
       onBlur={handleBlur}
@@ -1499,6 +1503,8 @@ test("doesn't count the notes of hidden tracks", async ({ page }) => {
 ```
 
 El campo no usa el truco de `NameInput`, que se vuelve a crear cuando cambia su valor. Aquí un extremo puede mover al otro justo cuando Tab lo enfoca, y recrearlo haría perder el foco. Por eso guarda aparte solo el texto que se está escribiendo.
+
+Al entrar, el campo selecciona su texto. Sin eso, un clic deja el cursor en medio: sobre «C0», escribir `g2` daría `Cg20`, que no es una nota y se descarta. Las pruebas con `fill` no lo notan, porque reemplaza el texto completo.
 
 El botón va antes del aviso a propósito: si el aviso apareciera delante, el botón se movería bajo el puntero.
 
@@ -1953,7 +1959,7 @@ function NoteRangeFields({ onValidRangeChange }: NoteRangePopoverProps) {
 
 Ojo con el significado de `null`, que aquí cambia: en una pista es «sin límite», y en esta ventana, «campo vacío, no cambiar». Por eso `applyWrittenRange` omite los extremos vacíos. Pasarlos como `null` borraría los límites que las pistas ya tenían.
 
-«Apply» no se desactiva con los campos vacíos. Al pulsarlo justo después de escribir, la nota se confirma a mitad del clic, y el navegador ignora un clic que empezó sobre un botón desactivado.
+«Apply» no se desactiva con los campos vacíos. La nota recién se confirma al salir del campo, así que el botón se vería desactivado mientras se escribe, aunque ya haya una nota lista para aplicar.
 
 **Known uncertainty.** Escape llega a la vez al campo, que pierde el foco, y a Radix, que cierra la ventana. Leyendo el código, el foco debería volver a «Notes…». La segunda prueba lo comprueba. Si no volviera, se le da el foco en `onCloseAutoFocus`, como hace `MoveTracksMenu` con su propio caso.
 
