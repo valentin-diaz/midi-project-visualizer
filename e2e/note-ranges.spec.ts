@@ -206,6 +206,56 @@ test("fits the keyboard without the keyswitches", async ({ page }) => {
   await expect(page.getByText("outside the keyboard range")).toBeHidden();
 });
 
+test("gives the selected tracks the same range in one step", async ({ page }) => {
+  const undoButton = page.getByRole("button", { name: "Undo" });
+  const violinsCheckbox = page.getByRole("checkbox", { name: "Select Violins" });
+  await violinsCheckbox.check();
+  await page.getByRole("checkbox", { name: "Select Cellos" }).check();
+  await page.getByRole("button", { name: "Notes…" }).click();
+  await expect(getLowestNoteInput(page, "the selected tracks")).toBeFocused();
+  await page.keyboard.type("c2");
+
+  await page.getByRole("button", { name: "Apply" }).dblclick();
+
+  await expect(getLowestNoteInput(page, "the selected tracks")).toBeHidden();
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("C2");
+  await expect(getLowestNoteInput(page, "Cellos")).toHaveValue("C2");
+  // The empty field left the highest notes alone.
+  await expect(getHighestNoteInput(page, "Violins")).toHaveValue("C4");
+  await expect(getLowestNoteInput(page, "Piccolo")).toHaveValue("D7");
+  await expect(page.getByText("1 note left out")).toHaveCount(2);
+  await expect(violinsCheckbox).toBeChecked();
+
+  await undoButton.click();
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("C0");
+  await expect(getLowestNoteInput(page, "Cellos")).toHaveValue("C1");
+  await expect(undoButton).toBeDisabled();
+
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(page.getByText("1 note left out")).toHaveCount(2);
+  await page.getByRole("button", { name: "Notes…" }).click();
+  await page.getByRole("button", { name: "Show all notes", exact: true }).click();
+  await expect(page.getByText("1 note left out")).toHaveCount(0);
+});
+
+test("changes nothing when the window of the notes is closed or applied empty", async ({
+  page,
+}) => {
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  const notesButton = page.getByRole("button", { name: "Notes…" });
+
+  await notesButton.click();
+  await page.keyboard.type("c2");
+  await page.keyboard.press("Escape");
+  await expect(getLowestNoteInput(page, "the selected tracks")).toBeHidden();
+  await expect(notesButton).toBeFocused();
+
+  await notesButton.click();
+  await expect(getLowestNoteInput(page, "the selected tracks")).toHaveValue("");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
 test("shows an end that nobody chose in a softer color", async ({ page }) => {
   const lowestInput = getLowestNoteInput(page, "Violins");
   const highestInput = getHighestNoteInput(page, "Violins");
@@ -279,3 +329,142 @@ for (const viewport of [
     expect(overflowingBoxCount).toBe(0);
   });
 }
+
+test("opens the window of the notes with the limits that the selected tracks share", async ({
+  page,
+}) => {
+  const notesButton = page.getByRole("button", { name: "Notes…" });
+  const applyButton = page.getByRole("button", { name: "Apply" });
+  const lowestOfSelection = getLowestNoteInput(page, "the selected tracks");
+  const highestOfSelection = getHighestNoteInput(page, "the selected tracks");
+  for (const trackName of ["Violins", "Cellos"]) {
+    await page.getByRole("checkbox", { name: `Select ${trackName}` }).check();
+  }
+  await notesButton.click();
+  await lowestOfSelection.fill("C2");
+  await applyButton.click();
+
+  await notesButton.click();
+  await expect(lowestOfSelection).toHaveValue("C2");
+  await expect(highestOfSelection).toHaveValue("");
+
+  // Emptying a field that had a note removes its limit.
+  await lowestOfSelection.fill("");
+  await applyButton.click();
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("C0");
+  await expect(getLowestNoteInput(page, "Cellos")).toHaveValue("C1");
+});
+
+test("keeps the limits where the selected tracks differ, unless they are written", async ({
+  page,
+}) => {
+  await getLowestNoteInput(page, "Violins").fill("G2");
+  await getLowestNoteInput(page, "Violins").press("Enter");
+  for (const trackName of ["Violins", "Cellos"]) {
+    await page.getByRole("checkbox", { name: `Select ${trackName}` }).check();
+  }
+
+  await page.getByRole("button", { name: "Notes…" }).click();
+  const lowestOfSelection = getLowestNoteInput(page, "the selected tracks");
+  await expect(lowestOfSelection).toHaveValue("");
+  await expect(lowestOfSelection).toHaveAttribute("placeholder", "Mixed");
+  await getHighestNoteInput(page, "the selected tracks").fill("C3");
+  await page.getByRole("button", { name: "Apply" }).click();
+
+  await expect(getHighestNoteInput(page, "Violins")).toHaveValue("C3");
+  await expect(getHighestNoteInput(page, "Cellos")).toHaveValue("C3");
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("G2");
+  await expect(getLowestNoteInput(page, "Cellos")).toHaveValue("C1");
+});
+
+test("gives the selected tracks a range using only the keyboard", async ({ page }) => {
+  const notesButton = page.getByRole("button", { name: "Notes…" });
+  const lowestOfSelection = getLowestNoteInput(page, "the selected tracks");
+  for (const trackName of ["Violins", "Cellos"]) {
+    await page.getByRole("checkbox", { name: `Select ${trackName}` }).focus();
+    await page.keyboard.press("Enter");
+  }
+  await notesButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(lowestOfSelection).toBeFocused();
+
+  // Enter only confirms the note: the window stays open, and the tracks don't change yet.
+  await page.keyboard.type("c1");
+  await page.keyboard.press("Enter");
+  await expect(lowestOfSelection).toHaveValue("C1");
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("C0");
+
+  await page.keyboard.press("Tab");
+  await expect(getHighestNoteInput(page, "the selected tracks")).toBeFocused();
+  await page.keyboard.type("c3");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Show all notes", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Apply" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(lowestOfSelection).toBeHidden();
+  await expect(notesButton).toBeFocused();
+  for (const trackName of ["Violins", "Cellos"]) {
+    await expect(getLowestNoteInput(page, trackName)).toHaveValue("C1");
+    await expect(getHighestNoteInput(page, trackName)).toHaveValue("C3");
+    await expect(page.getByRole("checkbox", { name: `Select ${trackName}` })).toBeChecked();
+  }
+  await expect(page.getByText("2 notes left out")).toBeVisible();
+  await expect(page.getByText("0 notes left out")).toBeVisible();
+});
+
+test("forgets the written range when a click on another control closes its window", async ({
+  page,
+}) => {
+  const undoButton = page.getByRole("button", { name: "Undo" });
+  await page.getByRole("checkbox", { name: "Select Violins" }).check();
+  await page.getByRole("button", { name: "Notes…" }).click();
+  await expect(getLowestNoteInput(page, "the selected tracks")).toBeFocused();
+  await page.keyboard.type("c2");
+
+  await page.getByRole("button", { name: "Hide Piccolo" }).click();
+
+  await expect(getLowestNoteInput(page, "the selected tracks")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show Piccolo" })).toBeVisible();
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("C0");
+  await undoButton.click();
+  await expect(page.getByRole("button", { name: "Hide Piccolo" })).toBeVisible();
+  await expect(undoButton).toBeDisabled();
+});
+
+test("keeps the selection bar on one line with 100 tracks, and its window on the screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  const tracks = Array.from({ length: 100 }, (_, index) =>
+    createHeldNotes(`Track ${index + 1}`, [60]),
+  );
+  await page.getByLabel("MIDI file").setInputFiles({
+    name: "orchestra.mid",
+    mimeType: "audio/midi",
+    buffer: Buffer.from(createMidiFileBytes(tracks)),
+  });
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+
+  const notesButton = page.getByRole("button", { name: "Notes…" });
+  const centers: number[] = [];
+  for (const part of [
+    page.getByText("100 selected"),
+    page.getByRole("button", { name: "Move to…" }),
+    notesButton,
+    page.getByRole("button", { name: "Clear" }),
+  ]) {
+    await expect(part).toBeVisible();
+    const box = await part.boundingBox();
+    // A text in two lines would be taller.
+    expect(box?.height).toBeLessThan(30);
+    centers.push((box?.y ?? 0) + (box?.height ?? 0) / 2);
+  }
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
+
+  await notesButton.click();
+  await expect(page.getByRole("dialog", { name: "Notes of the selected tracks" })).toBeInViewport({
+    ratio: 1,
+  });
+});

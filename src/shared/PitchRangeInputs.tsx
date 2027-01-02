@@ -15,6 +15,9 @@ interface PitchRangeInputsProps {
   /** Whether nobody chose that end, so it looks softer. */
   isLowestAutomatic?: boolean;
   isHighestAutomatic?: boolean;
+  /** What an empty field says. */
+  lowestPlaceholder?: string;
+  highestPlaceholder?: string;
   /** Gets null when the field was left empty. */
   onLowestPitchChange: (newPitch: number | null) => void;
   onHighestPitchChange: (newPitch: number | null) => void;
@@ -26,6 +29,8 @@ export function PitchRangeInputs({
   highestPitch,
   isLowestAutomatic = false,
   isHighestAutomatic = false,
+  lowestPlaceholder,
+  highestPlaceholder,
   onLowestPitchChange,
   onHighestPitchChange,
 }: PitchRangeInputsProps) {
@@ -35,6 +40,7 @@ export function PitchRangeInputs({
         label={`Lowest note of ${ownerName}`}
         pitch={lowestPitch}
         isAutomatic={isLowestAutomatic}
+        placeholder={lowestPlaceholder}
         onPitchChange={onLowestPitchChange}
       />
       <span className="text-content-muted">to</span>
@@ -42,6 +48,7 @@ export function PitchRangeInputs({
         label={`Highest note of ${ownerName}`}
         pitch={highestPitch}
         isAutomatic={isHighestAutomatic}
+        placeholder={highestPlaceholder}
         onPitchChange={onHighestPitchChange}
       />
     </div>
@@ -52,11 +59,12 @@ interface PitchInputProps {
   label: string;
   pitch: number | null;
   isAutomatic: boolean;
+  placeholder?: string;
   onPitchChange: (newPitch: number | null) => void;
 }
 
 /** Changes the pitch when the field loses the focus, so that a whole name is one change. */
-function PitchInput({ label, pitch, isAutomatic, onPitchChange }: PitchInputProps) {
+function PitchInput({ label, pitch, isAutomatic, placeholder, onPitchChange }: PitchInputProps) {
   /** Null unless the user is writing. */
   const [writtenText, setWrittenText] = useState<string | null>(null);
   const noteName = pitch === null ? "" : formatNoteName(pitch);
@@ -87,8 +95,9 @@ function PitchInput({ label, pitch, isAutomatic, onPitchChange }: PitchInputProp
       type="text"
       aria-label={label}
       value={writtenText ?? noteName}
+      placeholder={placeholder}
       spellCheck={false}
-      className={`w-14 rounded border border-outline bg-surface px-1.5 py-0.5 text-center ${isAutomatic ? "text-content-muted" : ""}`}
+      className={`w-14 rounded border border-outline bg-surface px-1.5 py-0.5 text-center placeholder:text-content-muted ${isAutomatic ? "text-content-muted" : ""}`}
       // A click would leave the cursor inside the old name, and mix it with the new one.
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => setWrittenText(event.target.value)}

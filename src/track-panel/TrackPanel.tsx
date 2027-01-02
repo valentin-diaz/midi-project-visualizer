@@ -4,7 +4,8 @@ import { useCallback, useMemo, useState } from "react";
 import type { MusicalWork } from "../midi/musical-work";
 import { findTrackGroup } from "../project-settings/compute-track-styles";
 import { getDefaultTrackName } from "../project-settings/create-default-project-settings";
-import { showAllTracks } from "../project-settings/project-settings";
+import { changeValidRanges, findSharedLimits } from "../project-settings/note-ranges";
+import { type PitchLimits, showAllTracks } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
 import { createGroup, getNextGroupId, moveTracksToGroup } from "../project-settings/track-groups";
 import { useProjectSettings } from "../project-settings/use-project-settings";
@@ -105,6 +106,12 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
     clearSelection();
   }
 
+  function changeSelectedValidRanges(change: Partial<PitchLimits>) {
+    editor.apply((currentSettings) =>
+      changeValidRanges(currentSettings, [...selectedTrackIndexes], change),
+    );
+  }
+
   return (
     <aside
       aria-label="Tracks"
@@ -136,6 +143,8 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
         onSelectionClear={clearSelection}
         onGroupCreate={addGroup}
         onMove={moveSelectedTracks}
+        sharedLimits={findSharedLimits(settings, [...selectedTrackIndexes])}
+        onValidRangeChange={changeSelectedValidRanges}
       />
       {sections.length === 0 && <p className="px-3 pb-3 text-content-muted">No tracks match.</p>}
       <div className="min-h-0 flex-1 overflow-y-auto">

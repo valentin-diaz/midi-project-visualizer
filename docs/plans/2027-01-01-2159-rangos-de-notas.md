@@ -26,13 +26,14 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 6.
 - **Una pista sin rango muestra sus notas extremas**, y con rango dice cuántas notas quedaron fuera. (Respuesta del usuario)
 - **Reglas aceptadas con el resumen** («Acepto»):
   1. Cada extremo es independiente. Vaciar un campo de una pista quita ese límite, y «Show all notes» quita ambos.
-  2. En «Notes…», un campo vacío no cambia nada. Un botón quita los límites de todas las pistas marcadas.
+  2. En «Notes…», un campo vacío no cambia nada (precisado el 2027-01-01: ver la decisión sobre los campos prellenados). Un botón quita los límites de todas las pistas marcadas.
   3. Se aceptan `c#2`, `C#2` y `Db2`. Un texto que no es una nota entre C-2 y G8 restaura el valor anterior, igual que Escape. En el teclado, vaciar un campo también lo restaura.
   4. Si el grave supera al agudo, el otro extremo se mueve a la misma nota.
   5. El rango es de la pista: no se hereda del grupo ni cambia al moverla.
   6. Cada fila del panel crece una línea.
 - **Al entrar a un campo de nota se selecciona todo su texto**, así que lo escrito reemplaza la nota anterior. (2027-01-01, test plan)
 - **En «Notes…», Enter solo confirma la nota del campo.** La ventana sigue abierta, y los cambios se aplican con «Apply». (2027-01-01, test plan)
+- **«Notes…» se abre con los límites que comparten las pistas marcadas.** Donde difieren, el campo queda vacío y dice «Mixed». «Apply» aplica solo los campos que se cambiaron, y vaciar uno que traía una nota quita ese límite. (2027-01-01, while implementing step 8)
 - **Un botón, «88 keys», devuelve el teclado al piano completo** en un solo paso de deshacer. Queda desactivado cuando el teclado ya está así. (2027-01-01, while implementing step 6)
 - **Detalles decididos al escribir el plan, por confirmar al revisarlo:**
   - Un extremo que nadie fijó se ve en un color más suave.
@@ -85,6 +86,7 @@ Hasta el paso 5 no hay cambios a la vista.
 | `src/track-panel/TrackRow.tsx` | Modified | 7 | Campos de la pista |
 | `src/track-panel/TrackPanel.tsx` | Modified | 7, 8 | Conecta los rangos |
 | `src/track-panel/NoteRangePopover.tsx` | New | 8 | «Notes…» |
+| `src/project-settings/note-ranges.ts` y su prueba, `src/shared/PitchRangeInputs.tsx` | Modified | 8 | Límites compartidos y «Mixed» |
 | `src/track-panel/TrackSelectionToolbar.tsx` | Modified | 8 | Muestra «Notes…» |
 | `e2e/export-video.spec.ts`, `e2e/saved-projects.spec.ts` | Modified | 9 | Video, guardado y proyectos antiguos |
 
@@ -1886,10 +1888,136 @@ Es lo que quita los keyswitches. Los campos muestran las notas extremas de la pi
 Una plantilla orquestal puede tener los mismos keyswitches en decenas de pistas. Con la selección que ya existe, se quitan en un solo cambio.
 
 **What we'll implement:**
-- `NoteRangePopover`: el botón «Notes…» abre dos campos vacíos, con «Apply» y «Show all notes».
+- `NoteRangePopover`: el botón «Notes…» abre dos campos con los límites que comparten las pistas marcadas, con «Apply» y «Show all notes».
+- `findSharedLimits`: los límites comunes a varias pistas. Omite el extremo en que difieren.
+- Un texto para los campos vacíos en `PitchRangeInputs`, que aquí dice «Mixed».
 - El botón en `TrackSelectionToolbar`, entre «Move to…» y «Clear».
 - `TrackPanel` aplica el cambio a la selección en un solo paso de deshacer.
 - Recorridos de navegador.
+
+**Modified** `src/project-settings/note-ranges.ts`
+```diff
+@@
+   };
+ }
+ 
++/** The limits that all these tracks have. An end where they differ is left out. */
++export function findSharedLimits(
++  settings: ProjectSettings,
++  trackIndexes: readonly number[],
++): Partial<PitchLimits> {
++  const [firstRange, ...otherRanges] = trackIndexes.map(
++    (trackIndex) => settings.tracks[trackIndex].validRange,
++  );
++  if (!firstRange) {
++    return {};
++  }
++  const { lowestPitch, highestPitch } = firstRange;
++  return {
++    ...(otherRanges.every((range) => range.lowestPitch === lowestPitch) && { lowestPitch }),
++    ...(otherRanges.every((range) => range.highestPitch === highestPitch) && { highestPitch }),
++  };
++}
++
+ export function changeKeyboardRange(
+   settings: ProjectSettings,
+   change: Partial<PitchRange>,
+```
+
+**Modified** `src/project-settings/note-ranges.test.ts`
+```diff
+@@
+   computeShownRange,
+   countNotesOutsideKeyboard,
+   countNotesOutsideValidRange,
++  findSharedLimits,
+   fitKeyboardRange,
+ } from "./note-ranges";
+ import { changeTrack } from "./project-settings";
+@@
+   expect(changedSettings.tracks[1].validRange).toEqual({ lowestPitch: 48, highestPitch: null });
+ });
+ 
++it("finds the limits that several tracks share, and leaves out the end where they differ", () => {
++  const limitedSettings = changeValidRanges(settings, [0, 1], { lowestPitch: 48 });
++  const mixedSettings = changeValidRanges(limitedSettings, [1], { highestPitch: 60 });
++
++  expect(findSharedLimits(limitedSettings, [0, 1])).toEqual({
++    lowestPitch: 48,
++    highestPitch: null,
++  });
++  expect(findSharedLimits(mixedSettings, [0, 1])).toEqual({ lowestPitch: 48 });
++  expect(findSharedLimits(mixedSettings, [0, 1, 2])).toEqual({});
++});
++
+ it("keeps the valid range of a track that enters and leaves a group", () => {
+   const limitedSettings = changeValidRanges(settings, [0], { lowestPitch: 48 });
+ 
+```
+
+**Modified** `src/shared/PitchRangeInputs.tsx`
+```diff
+@@
+   /** Whether nobody chose that end, so it looks softer. */
+   isLowestAutomatic?: boolean;
+   isHighestAutomatic?: boolean;
++  /** What an empty field says. */
++  lowestPlaceholder?: string;
++  highestPlaceholder?: string;
+   /** Gets null when the field was left empty. */
+   onLowestPitchChange: (newPitch: number | null) => void;
+   onHighestPitchChange: (newPitch: number | null) => void;
+@@
+   highestPitch,
+   isLowestAutomatic = false,
+   isHighestAutomatic = false,
++  lowestPlaceholder,
++  highestPlaceholder,
+   onLowestPitchChange,
+   onHighestPitchChange,
+ }: PitchRangeInputsProps) {
+@@
+         label={`Lowest note of ${ownerName}`}
+         pitch={lowestPitch}
+         isAutomatic={isLowestAutomatic}
++        placeholder={lowestPlaceholder}
+         onPitchChange={onLowestPitchChange}
+       />
+       <span className="text-content-muted">to</span>
+@@
+         label={`Highest note of ${ownerName}`}
+         pitch={highestPitch}
+         isAutomatic={isHighestAutomatic}
++        placeholder={highestPlaceholder}
+         onPitchChange={onHighestPitchChange}
+       />
+     </div>
+@@
+   label: string;
+   pitch: number | null;
+   isAutomatic: boolean;
++  placeholder?: string;
+   onPitchChange: (newPitch: number | null) => void;
+ }
+ 
+ /** Changes the pitch when the field loses the focus, so that a whole name is one change. */
+-function PitchInput({ label, pitch, isAutomatic, onPitchChange }: PitchInputProps) {
++function PitchInput({ label, pitch, isAutomatic, placeholder, onPitchChange }: PitchInputProps) {
+   /** Null unless the user is writing. */
+   const [writtenText, setWrittenText] = useState<string | null>(null);
+   const noteName = pitch === null ? "" : formatNoteName(pitch);
+@@
+       type="text"
+       aria-label={label}
+       value={writtenText ?? noteName}
++      placeholder={placeholder}
+       spellCheck={false}
+-      className={`w-14 rounded border border-outline bg-surface px-1.5 py-0.5 text-center ${isAutomatic ? "text-content-muted" : ""}`}
++      className={`w-14 rounded border border-outline bg-surface px-1.5 py-0.5 text-center placeholder:text-content-muted ${isAutomatic ? "text-content-muted" : ""}`}
+       // A click would leave the cursor inside the old name, and mix it with the new one.
+       onFocus={(event) => event.currentTarget.select()}
+       onChange={(event) => setWrittenText(event.target.value)}
+```
 
 **New** `src/track-panel/NoteRangePopover.tsx`
 ```tsx
@@ -1905,11 +2033,13 @@ import { PitchRangeInputs } from "../shared/PitchRangeInputs";
 const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
 
 interface NoteRangePopoverProps {
+  /** What the selected tracks have in common. An end where they differ is missing. */
+  sharedLimits: Partial<PitchLimits>;
   /** An end that the change doesn't mention stays as it is in each track. */
   onValidRangeChange: (change: Partial<PitchLimits>) => void;
 }
 
-export function NoteRangePopover({ onValidRangeChange }: NoteRangePopoverProps) {
+export function NoteRangePopover({ sharedLimits, onValidRangeChange }: NoteRangePopoverProps) {
   return (
     <Popover.Root>
       <Popover.Trigger className={BUTTON_CLASSES}>Notes…</Popover.Trigger>
@@ -1920,20 +2050,21 @@ export function NoteRangePopover({ onValidRangeChange }: NoteRangePopoverProps) 
           sideOffset={4}
           className="flex w-64 flex-col gap-3 rounded border border-outline bg-surface-raised p-3 text-content text-sm"
         >
-          <NoteRangeFields onValidRangeChange={onValidRangeChange} />
+          <NoteRangeFields sharedLimits={sharedLimits} onValidRangeChange={onValidRangeChange} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
 }
 
-/** Apart from the window, so that the fields are empty each time it opens. */
-function NoteRangeFields({ onValidRangeChange }: NoteRangePopoverProps) {
-  /** Here null means that the field is empty. */
-  const [writtenRange, setWrittenRange] = useState<PitchLimits>({
-    lowestPitch: null,
-    highestPitch: null,
+/** Apart from the window, so that the fields start again each time it opens. */
+function NoteRangeFields({ sharedLimits, onValidRangeChange }: NoteRangePopoverProps) {
+  /** Here null means that the field is empty: there is no limit, or the tracks differ. */
+  const [initialRange] = useState<PitchLimits>({
+    lowestPitch: sharedLimits.lowestPitch ?? null,
+    highestPitch: sharedLimits.highestPitch ?? null,
   });
+  const [writtenRange, setWrittenRange] = useState(initialRange);
 
   function changeWrittenRange(change: Partial<PitchLimits>) {
     setWrittenRange((currentRange) => changePitchLimits(currentRange, change));
@@ -1943,9 +2074,10 @@ function NoteRangeFields({ onValidRangeChange }: NoteRangePopoverProps) {
     // The window closes with the first click, and would leave the second one to the tracks.
     blockRepeatedClick(event);
     const { lowestPitch, highestPitch } = writtenRange;
+    // Only what was changed, so that the tracks that differ keep their own limits.
     onValidRangeChange({
-      ...(lowestPitch !== null && { lowestPitch }),
-      ...(highestPitch !== null && { highestPitch }),
+      ...(lowestPitch !== initialRange.lowestPitch && { lowestPitch }),
+      ...(highestPitch !== initialRange.highestPitch && { highestPitch }),
     });
   }
 
@@ -1960,11 +2092,13 @@ function NoteRangeFields({ onValidRangeChange }: NoteRangePopoverProps) {
         ownerName="the selected tracks"
         lowestPitch={writtenRange.lowestPitch}
         highestPitch={writtenRange.highestPitch}
+        lowestPlaceholder={sharedLimits.lowestPitch === undefined ? "Mixed" : undefined}
+        highestPlaceholder={sharedLimits.highestPitch === undefined ? "Mixed" : undefined}
         onLowestPitchChange={(newPitch) => changeWrittenRange({ lowestPitch: newPitch })}
         onHighestPitchChange={(newPitch) => changeWrittenRange({ highestPitch: newPitch })}
       />
       <p className="text-content-muted">
-        Notes outside this range are not shown. An empty field changes nothing.
+        Notes outside this range are not shown. Only the fields you change are applied.
       </p>
       <div className="flex justify-between">
         <Popover.Close className={BUTTON_CLASSES} onClick={removeLimits}>
@@ -1982,6 +2116,8 @@ function NoteRangeFields({ onValidRangeChange }: NoteRangePopoverProps) {
 **Modified** `src/track-panel/TrackSelectionToolbar.tsx`
 ```diff
 @@
+ /** The bar above the tracks. It selects them, and offers what can be done with the selection. */
+ 
  import { type MouseEvent, useRef } from "react";
 -import type { TrackGroup } from "../project-settings/project-settings";
 +import type { PitchLimits, TrackGroup } from "../project-settings/project-settings";
@@ -1989,31 +2125,50 @@ function NoteRangeFields({ onValidRangeChange }: NoteRangePopoverProps) {
  import { MoveTracksMenu } from "./MoveTracksMenu";
 +import { NoteRangePopover } from "./NoteRangePopover";
  import { SelectionCheckbox } from "./SelectionCheckbox";
+ 
+ const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
 @@
+   onGroupCreate: () => void;
    /** Null takes the selected tracks out of their groups. */
    onMove: (groupId: number | null) => void;
++  /** The range that the selected tracks share. An end where they differ is missing. */
++  sharedLimits: Partial<PitchLimits>;
 +  /** Changes the range of the selected tracks, which stay selected. */
 +  onValidRangeChange: (change: Partial<PitchLimits>) => void;
  }
+ 
+ export function TrackSelectionToolbar({
 @@
+   onSelectionClear,
    onGroupCreate,
    onMove,
++  sharedLimits,
 +  onValidRangeChange,
  }: TrackSelectionToolbarProps) {
+   const selectAllRef = useRef<HTMLInputElement>(null);
+   const selectedFoundCount = foundTrackIndexes.filter((trackIndex) =>
 @@
+       {selectedTrackIndexes.size > 0 ? (
+         <>
            <MoveTracksMenu groups={groups} onMoveToNewGroup={onGroupCreate} onMove={handleMove} />
-+          <NoteRangePopover onValidRangeChange={onValidRangeChange} />
++          <NoteRangePopover sharedLimits={sharedLimits} onValidRangeChange={onValidRangeChange} />
            <button type="button" className={BUTTON_CLASSES} onClick={onSelectionClear}>
+             Clear
+           </button>
 ```
 
 **Modified** `src/track-panel/TrackPanel.tsx`
 ```diff
 @@
+ import type { MusicalWork } from "../midi/musical-work";
+ import { findTrackGroup } from "../project-settings/compute-track-styles";
  import { getDefaultTrackName } from "../project-settings/create-default-project-settings";
 -import { showAllTracks } from "../project-settings/project-settings";
-+import { changeValidRanges } from "../project-settings/note-ranges";
++import { changeValidRanges, findSharedLimits } from "../project-settings/note-ranges";
 +import { type PitchLimits, showAllTracks } from "../project-settings/project-settings";
  import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
+ import { createGroup, getNextGroupId, moveTracksToGroup } from "../project-settings/track-groups";
+ import { useProjectSettings } from "../project-settings/use-project-settings";
 @@
      clearSelection();
    }
@@ -2025,11 +2180,17 @@ function NoteRangeFields({ onValidRangeChange }: NoteRangePopoverProps) {
 +  }
 +
    return (
+     <aside
+       aria-label="Tracks"
 @@
+         onSelectionClear={clearSelection}
          onGroupCreate={addGroup}
          onMove={moveSelectedTracks}
++        sharedLimits={findSharedLimits(settings, [...selectedTrackIndexes])}
 +        onValidRangeChange={changeSelectedValidRanges}
        />
+       {sections.length === 0 && <p className="px-3 pb-3 text-content-muted">No tracks match.</p>}
+       <div className="min-h-0 flex-1 overflow-y-auto">
 ```
 
 **Modified** `e2e/note-ranges.spec.ts`
@@ -2090,15 +2251,65 @@ function NoteRangeFields({ onValidRangeChange }: NoteRangePopoverProps) {
 +});
 ```
 
-Ojo con el significado de `null`, que aquí cambia: en una pista es «sin límite», y en esta ventana, «campo vacío, no cambiar». Por eso `applyWrittenRange` omite los extremos vacíos. Pasarlos como `null` borraría los límites que las pistas ya tenían.
+También, en `e2e/note-ranges.spec.ts`:
+```diff
++test("opens the window of the notes with the limits that the selected tracks share", async ({
++  page,
++}) => {
++  const notesButton = page.getByRole("button", { name: "Notes…" });
++  const applyButton = page.getByRole("button", { name: "Apply" });
++  const lowestOfSelection = getLowestNoteInput(page, "the selected tracks");
++  const highestOfSelection = getHighestNoteInput(page, "the selected tracks");
++  for (const trackName of ["Violins", "Cellos"]) {
++    await page.getByRole("checkbox", { name: `Select ${trackName}` }).check();
++  }
++  await notesButton.click();
++  await lowestOfSelection.fill("C2");
++  await applyButton.click();
++
++  await notesButton.click();
++  await expect(lowestOfSelection).toHaveValue("C2");
++  await expect(highestOfSelection).toHaveValue("");
++
++  // Emptying a field that had a note removes its limit.
++  await lowestOfSelection.fill("");
++  await applyButton.click();
++  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("C0");
++  await expect(getLowestNoteInput(page, "Cellos")).toHaveValue("C1");
++});
++
++test("keeps the limits where the selected tracks differ, unless they are written", async ({
++  page,
++}) => {
++  await getLowestNoteInput(page, "Violins").fill("G2");
++  await getLowestNoteInput(page, "Violins").press("Enter");
++  for (const trackName of ["Violins", "Cellos"]) {
++    await page.getByRole("checkbox", { name: `Select ${trackName}` }).check();
++  }
++
++  await page.getByRole("button", { name: "Notes…" }).click();
++  const lowestOfSelection = getLowestNoteInput(page, "the selected tracks");
++  await expect(lowestOfSelection).toHaveValue("");
++  await expect(lowestOfSelection).toHaveAttribute("placeholder", "Mixed");
++  await getHighestNoteInput(page, "the selected tracks").fill("C3");
++  await page.getByRole("button", { name: "Apply" }).click();
++
++  await expect(getHighestNoteInput(page, "Violins")).toHaveValue("C3");
++  await expect(getHighestNoteInput(page, "Cellos")).toHaveValue("C3");
++  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("G2");
++  await expect(getLowestNoteInput(page, "Cellos")).toHaveValue("C1");
++});
+```
 
-«Apply» no se desactiva con los campos vacíos. La nota recién se confirma al salir del campo, así que el botón se vería desactivado mientras se escribe, aunque ya haya una nota lista para aplicar.
+Ojo con el significado de `null`, que aquí cambia: en una pista es «sin límite», y en esta ventana, «campo vacío». Un campo vacío puede venir de pistas sin límite o de pistas que difieren. Por eso `applyWrittenRange` compara con los valores del inicio y omite lo que no cambió: pasar un `null` sin más borraría los límites de las pistas que difieren.
+
+«Apply» no se desactiva cuando no hay cambios. La nota recién se confirma al salir del campo, así que el botón se vería desactivado mientras se escribe, aunque ya haya una nota lista para aplicar.
 
 **Known uncertainty.** Escape llega a la vez al campo, que pierde el foco, y a Radix, que cierra la ventana. Leyendo el código, el foco debería volver a «Notes…». La segunda prueba lo comprueba. Si no volviera, se le da el foco en `onCloseAutoFocus`, como hace `MoveTracksMenu` con su propio caso.
 
 **Verify:**
 1. `auto (command)` — `npm run check` → sin errores; todas las pruebas pasan.
-2. `auto (command)` — `npm run test:e2e` → todos pasan, incluidos los nueve de `note-ranges.spec.ts`.
+2. `auto (command)` — `npm run test:e2e` → todos pasan, incluidos los once de `note-ranges.spec.ts`.
 3. `auto (browser)` — la barra de selección cabe en una línea con 100 pistas marcadas.
    - **Needs:** `stress-test.mid`, creado con `npm run generate:stress-midi`.
    - **Consequences:** crea un proyecto en IndexedDB, en el perfil temporal de Playwright.
@@ -2106,7 +2317,7 @@ Ojo con el significado de `null`, que aquí cambia: en una pista es «sin límit
    - **Steps:** 1. Importa el archivo y marca **Select all**. Expected: «100 selected», «Move to…», «Notes…» y «Clear» quedan a la misma altura. 2. Pulsa **Notes…**. Expected: la ventana cabe entera en la pantalla.
    - **Look yourself at:** si el texto de la ventana explica bien qué hará.
 4. `manual (happy path)` — quitar los keyswitches de varias pistas.
-   - **Steps:** 1. Abre http://localhost:5173 e importa un MIDI con keyswitches. 2. Marca varias pistas de la misma librería y pulsa **Notes…**. You should see: dos campos vacíos. 3. Escribe en el primero la nota real más grave y pulsa **Apply**. You should see: las pistas marcadas pierden sus keyswitches y siguen marcadas. 4. Pulsa **Undo** una vez. You should see: vuelven en todas.
+   - **Steps:** 1. Abre http://localhost:5173 e importa un MIDI con keyswitches. 2. Marca varias pistas de la misma librería y pulsa **Notes…**. You should see: dos campos, vacíos si las pistas no tienen límites. 3. Escribe en el primero la nota real más grave y pulsa **Apply**. You should see: las pistas marcadas pierden sus keyswitches y siguen marcadas. 4. Pulsa **Notes…** otra vez. You should see: la nota que escribiste. 5. Cierra con Escape y pulsa **Undo** una vez. You should see: los keyswitches vuelven en todas.
    - **Leaves:** un proyecto en el navegador; se elimina desde **Projects**.
 
 **Suggested commit name:** `feat: give the selected tracks the same range of notes`

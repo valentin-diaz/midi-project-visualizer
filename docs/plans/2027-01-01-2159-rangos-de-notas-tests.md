@@ -43,7 +43,7 @@
 1. `npm run check`
 2. `npm run build`
 3. `npm run test:e2e`
-**Expected:** los tres terminan con código 0, y el segundo crea `dist/`. El tercero informa `95 passed`: los 77 actuales, 11 del plan, 5 de este documento y 2 de la revisión de la fila más cargada (paso 7, Verify 3).
+**Expected:** los tres terminan con código 0, y el segundo crea `dist/`. El tercero informa `98 passed`: los 77 actuales, 13 del plan, 5 de este documento, 2 de la fila más cargada (paso 7, Verify 3) y 1 de la barra de selección (paso 8, Verify 3).
 
 ### T2 — Escribir una nota con un clic y el teclado
 **Step:** 6
@@ -137,7 +137,7 @@
 **Step:** 8
 **Test:** browser, en `e2e/note-ranges.spec.ts`
 **Fails first:** yes — no existe «Notes…»
-**Covers:** paso 8, «“Notes…” abre dos campos vacíos, con “Apply”»: solo ese botón aplica lo escrito
+**Covers:** paso 8, «“Notes…” abre dos campos […], con “Apply”»: solo ese botón aplica lo escrito
 **Catches:** que salir del campo cambie las pistas sin pulsar «Apply», o que la ventana se quede con el clic. Con Escape, que es lo que prueba el plan, el cierre sigue otro camino.
 **Preconditions:** none
 **Run:** auto (browser)

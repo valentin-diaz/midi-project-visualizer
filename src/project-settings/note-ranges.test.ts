@@ -10,6 +10,7 @@ import {
   computeShownRange,
   countNotesOutsideKeyboard,
   countNotesOutsideValidRange,
+  findSharedLimits,
   fitKeyboardRange,
 } from "./note-ranges";
 import { changeTrack } from "./project-settings";
@@ -71,6 +72,18 @@ it("keeps the ends of each track in order when several tracks get the same limit
 
   expect(changedSettings.tracks[0].validRange).toEqual({ lowestPitch: 48, highestPitch: 48 });
   expect(changedSettings.tracks[1].validRange).toEqual({ lowestPitch: 48, highestPitch: null });
+});
+
+it("finds the limits that several tracks share, and leaves out the end where they differ", () => {
+  const limitedSettings = changeValidRanges(settings, [0, 1], { lowestPitch: 48 });
+  const mixedSettings = changeValidRanges(limitedSettings, [1], { highestPitch: 60 });
+
+  expect(findSharedLimits(limitedSettings, [0, 1])).toEqual({
+    lowestPitch: 48,
+    highestPitch: null,
+  });
+  expect(findSharedLimits(mixedSettings, [0, 1])).toEqual({ lowestPitch: 48 });
+  expect(findSharedLimits(mixedSettings, [0, 1, 2])).toEqual({});
 });
 
 it("keeps the valid range of a track that enters and leaves a group", () => {

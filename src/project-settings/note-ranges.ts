@@ -51,6 +51,24 @@ export function changeValidRanges(
   };
 }
 
+/** The limits that all these tracks have. An end where they differ is left out. */
+export function findSharedLimits(
+  settings: ProjectSettings,
+  trackIndexes: readonly number[],
+): Partial<PitchLimits> {
+  const [firstRange, ...otherRanges] = trackIndexes.map(
+    (trackIndex) => settings.tracks[trackIndex].validRange,
+  );
+  if (!firstRange) {
+    return {};
+  }
+  const { lowestPitch, highestPitch } = firstRange;
+  return {
+    ...(otherRanges.every((range) => range.lowestPitch === lowestPitch) && { lowestPitch }),
+    ...(otherRanges.every((range) => range.highestPitch === highestPitch) && { highestPitch }),
+  };
+}
+
 export function changeKeyboardRange(
   settings: ProjectSettings,
   change: Partial<PitchRange>,
