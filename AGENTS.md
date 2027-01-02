@@ -50,6 +50,8 @@ It is static: no server, no accounts, and no file leaves the user's computer.
   what the MIDI file says.
 - **A track in a group keeps only what differs from it**: a color or opacity of `null` is
   the group's. To know how a track looks, use `computeTrackStyle` or `computeTrackStyles`.
+- **Middle C, the MIDI note 60, is C3.** Only `src/shared/note-names.ts` turns notes into
+  text and back.
 - **Projects saved by older versions must keep opening.** Give each new setting a
   default in `createDefaultProjectSettings`. Don't rename a setting or change what its
   values mean. Don't change which tracks `readMusicalWork` returns, or their order:
