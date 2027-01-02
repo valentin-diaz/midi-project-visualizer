@@ -33,6 +33,7 @@ Source: `docs/roadmaps/2026-12-27-1433-midi-to-video.md`, step 6.
   6. Cada fila del panel crece una línea.
 - **Al entrar a un campo de nota se selecciona todo su texto**, así que lo escrito reemplaza la nota anterior. (2027-01-01, test plan)
 - **En «Notes…», Enter solo confirma la nota del campo.** La ventana sigue abierta, y los cambios se aplican con «Apply». (2027-01-01, test plan)
+- **Un botón, «88 keys», devuelve el teclado al piano completo** en un solo paso de deshacer. Queda desactivado cuando el teclado ya está así. (2027-01-01, while implementing step 6)
 - **Detalles decididos al escribir el plan, por confirmar al revisarlo:**
   - Un extremo que nadie fijó se ve en un color más suave.
   - Las notas se muestran con sostenidos: escribir `Db2` deja `C#2`.
@@ -78,8 +79,9 @@ Hasta el paso 5 no hay cambios a la vista.
 | `src/video/piano-roll-layout.ts` y su prueba | Modified | 5 | Reparte el rango en el ancho |
 | `src/shared/PitchRangeInputs.tsx` | New | 6 | Los dos campos de un rango |
 | `src/pages/workspace/KeyboardRangeControls.tsx` | New | 6 | Rango del teclado, ajuste y aviso |
+| `src/pages/workspace/KeyboardRangeControls.tsx`, `src/project-settings/create-default-project-settings.ts` | Modified | 6b | Botón «88 keys» |
 | `test-support/note-colors.ts` | Modified | 6 | Ubica notas con otro rango |
-| `e2e/note-ranges.spec.ts` | New en 6, Modified en 7 y 8 | 6, 7, 8 | Recorridos |
+| `e2e/note-ranges.spec.ts` | New en 6, Modified en 6b, 7 y 8 | 6, 6b, 7, 8 | Recorridos |
 | `src/track-panel/TrackRow.tsx` | Modified | 7 | Campos de la pista |
 | `src/track-panel/TrackPanel.tsx` | Modified | 7, 8 | Conecta los rangos |
 | `src/track-panel/NoteRangePopover.tsx` | New | 8 | «Notes…» |
@@ -103,6 +105,7 @@ Hasta el paso 5 no hay cambios a la vista.
 4. **Preparar el dibujo desde los ajustes completos.** La preview y la exportación entregan los ajustes, no los estilos. A la vista no cambia nada.
 5. **Dibujar solo las notas dentro de ambos rangos.** El rango del teclado ocupa todo el ancho del video.
 6. **Mostrar el rango del teclado en el proyecto.** Agrega los dos campos, el aviso y el botón de ajuste.
+   - **6b. Volver a las 88 teclas.** Agrega un botón que devuelve el teclado al piano completo.
 7. **Mostrar el rango de cada pista en el panel.** Cada fila permite definirlo y dice cuántas notas deja fuera.
 8. **Dar un rango a las pistas marcadas.** Un botón abre los mismos campos para toda la selección.
 9. **Comprobar los rangos en el video y en los proyectos guardados.** Agrega recorridos de navegador, sin cambiar la app.
@@ -1519,6 +1522,136 @@ El botón va antes del aviso a propósito: si el aviso apareciera delante, el bo
 
 ---
 
+### Step 6b — Volver a las 88 teclas
+
+Agregado el 2027-01-01, al probar el paso 6. «Fit to notes» lleva el teclado a la obra, pero para volver al piano había que escribir «A-1» y «C7».
+
+**What we'll implement:**
+- El botón «88 keys», entre «Fit to notes» y el aviso. Para un lector de pantalla se llama «Show the 88 keys of a piano».
+- `PIANO_RANGE` se exporta, para que el botón use el mismo rango con que parte un proyecto.
+- Un recorrido de navegador.
+
+**Modified** `src/project-settings/create-default-project-settings.ts`
+```diff
+@@
+ import type { MusicalWork } from "../midi/musical-work";
+ import type { PitchRange, ProjectSettings } from "./project-settings";
+ 
+-/** The 88 keys of a piano. */
+-const PIANO_RANGE: PitchRange = { lowestPitch: 21, highestPitch: 108 };
++/** The 88 keys of a piano. The project screen also offers to come back to them. */
++export const PIANO_RANGE: PitchRange = { lowestPitch: 21, highestPitch: 108 };
+ 
+ /** The caller chooses the colors, so that the settings don't depend on how the video looks. */
+ export function createDefaultProjectSettings(
+```
+
+**Modified** `src/pages/workspace/KeyboardRangeControls.tsx`
+```diff
+@@
+ 
+ import { useMemo } from "react";
+ import type { MusicalWork } from "../../midi/musical-work";
++import { PIANO_RANGE } from "../../project-settings/create-default-project-settings";
+ import {
+   changeKeyboardRange,
+   countNotesOutsideKeyboard,
+@@
+ import type { ProjectSettingsEditor } from "../../project-settings/project-settings-editor";
+ import { PitchRangeInputs } from "../../shared/PitchRangeInputs";
+ 
++const BUTTON_CLASSES =
++  "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 disabled:cursor-not-allowed disabled:opacity-50";
++
+ interface KeyboardRangeControlsProps {
+   work: MusicalWork;
+   settings: ProjectSettings;
+@@
+     [work, settings],
+   );
+   const fittedRange = useMemo(() => fitKeyboardRange(work, settings), [work, settings]);
+-  const canFit =
+-    fittedRange !== null &&
+-    (fittedRange.lowestPitch !== lowestPitch || fittedRange.highestPitch !== highestPitch);
++
++  function isCurrentRange(range: PitchRange): boolean {
++    return range.lowestPitch === lowestPitch && range.highestPitch === highestPitch;
++  }
+ 
+   function changeRange(change: Partial<PitchRange>) {
+     editor.apply((currentSettings) => changeKeyboardRange(currentSettings, change));
+@@
+       />
+       <button
+         type="button"
+-        className="shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+-        disabled={!canFit}
++        className={BUTTON_CLASSES}
++        disabled={fittedRange === null || isCurrentRange(fittedRange)}
+         onClick={() => changeRange(fittedRange ?? {})}
+       >
+         Fit to notes
+       </button>
++      <button
++        type="button"
++        aria-label="Show the 88 keys of a piano"
++        className={BUTTON_CLASSES}
++        disabled={isCurrentRange(PIANO_RANGE)}
++        onClick={() => changeRange(PIANO_RANGE)}
++      >
++        88 keys
++      </button>
+       {/* Always present, so that screen readers announce the warning when it appears. */}
+       <p role="status" className="min-w-0 truncate text-warning-content">
+         {noteCountOutside > 0 && describeNotesOutside(noteCountOutside)}
+```
+
+**Modified** `e2e/note-ranges.spec.ts`
+```diff
+@@
+   await expect(highestInput).toHaveValue("C7");
+ });
+ 
++test("brings back the 88 keys of a piano in one step", async ({ page }) => {
++  const lowestInput = getLowestNoteInput(page, "the keyboard");
++  const highestInput = getHighestNoteInput(page, "the keyboard");
++  const pianoButton = page.getByRole("button", { name: "Show the 88 keys of a piano" });
++  await page.getByLabel("Color of Cellos").fill("#ff0000");
++  await expect(pianoButton).toBeDisabled();
++  await page.getByRole("button", { name: "Fit to notes" }).click();
++  await expect(lowestInput).toHaveValue("C0");
++
++  await pianoButton.click();
++
++  await expect(lowestInput).toHaveValue("A-1");
++  await expect(highestInput).toHaveValue("C7");
++  await expect(page.getByText("1 note is outside the keyboard range")).toBeVisible();
++  await expect(pianoButton).toBeDisabled();
++  await expectNoteColorInPreview(page, CELLO_PITCH, [255, 0, 0]);
++
++  await page.getByRole("button", { name: "Undo" }).click();
++  await expect(lowestInput).toHaveValue("C0");
++  await expect(highestInput).toHaveValue("B7");
++});
++
+ test("shows the part of the keyboard that is written", async ({ page }) => {
+   const lowestInput = getLowestNoteInput(page, "the keyboard");
+   const highestInput = getHighestNoteInput(page, "the keyboard");
+```
+
+El texto visible es corto a propósito: a 900 px de ancho, uno más largo no dejaría leer el número de notas del aviso.
+
+**Verify:**
+1. `auto (command)` — `npm run check` → sin errores; todas las pruebas pasan.
+2. `auto (command)` — `npm run test:e2e` → todos pasan, incluido «brings back the 88 keys of a piano in one step».
+3. `manual (happy path)` — volver al piano completo.
+   - **Steps:** 1. Abre http://localhost:5173 e importa un MIDI. You should see: «88 keys» desactivado. 2. Pulsa **Fit to notes**. You should see: «88 keys» se activa. 3. Pulsa **88 keys**. You should see: «A-1 to C7», y el botón desactivado otra vez. 4. Pulsa **Undo**. You should see: el rango ajustado.
+   - **Leaves:** un proyecto en el navegador; se elimina desde **Projects**.
+
+**Suggested commit name:** `feat: bring back the 88 keys with one click`
+
+---
+
 ### Step 7 — Mostrar el rango de cada pista en el panel
 
 Es lo que quita los keyswitches. Los campos muestran las notas extremas de la pista, así que unos violines que empiezan en «C0» se delatan solos.
@@ -1733,7 +1866,7 @@ Es lo que quita los keyswitches. Los campos muestran las notas extremas de la pi
 
 **Verify:**
 1. `auto (command)` — `npm run check` → sin errores; todas las pruebas pasan.
-2. `auto (command)` — `npm run test:e2e` → todos pasan, incluidos los seis de `note-ranges.spec.ts`. Los de `track-groups` y `track-settings` confirman que las filas más altas no rompen nada.
+2. `auto (command)` — `npm run test:e2e` → todos pasan, incluidos los siete de `note-ranges.spec.ts`. Los de `track-groups` y `track-settings` confirman que las filas más altas no rompen nada.
 3. `auto (browser)` — la fila más cargada cabe en el panel, a 1280×720 y a 900×600.
    - **Needs:** un MIDI construido con `test-support/midi-file-builder.ts`, con una pista llamada «First violins, long articulations».
    - **Consequences:** crea un proyecto en IndexedDB, en el perfil temporal de Playwright.
@@ -1965,7 +2098,7 @@ Ojo con el significado de `null`, que aquí cambia: en una pista es «sin límit
 
 **Verify:**
 1. `auto (command)` — `npm run check` → sin errores; todas las pruebas pasan.
-2. `auto (command)` — `npm run test:e2e` → todos pasan, incluidos los ocho de `note-ranges.spec.ts`.
+2. `auto (command)` — `npm run test:e2e` → todos pasan, incluidos los nueve de `note-ranges.spec.ts`.
 3. `auto (browser)` — la barra de selección cabe en una línea con 100 pistas marcadas.
    - **Needs:** `stress-test.mid`, creado con `npm run generate:stress-midi`.
    - **Consequences:** crea un proyecto en IndexedDB, en el perfil temporal de Playwright.

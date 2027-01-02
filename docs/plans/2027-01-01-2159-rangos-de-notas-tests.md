@@ -43,7 +43,7 @@
 1. `npm run check`
 2. `npm run build`
 3. `npm run test:e2e`
-**Expected:** los tres terminan con código 0, y el segundo crea `dist/`. El tercero informa `92 passed`: los 77 actuales, 10 del plan y 5 de este documento.
+**Expected:** los tres terminan con código 0, y el segundo crea `dist/`. El tercero informa `93 passed`: los 77 actuales, 11 del plan y 5 de este documento.
 
 ### T2 — Escribir una nota con un clic y el teclado
 **Step:** 6
@@ -160,8 +160,8 @@
 1. Importar `stress-test.mid`, escribir `C5` en «Lowest note of the keyboard» y presionar Enter.
 2. Marcar «Select all» y pulsar «Notes…».
 3. Tomar una captura.
-**Expected:** la página no tiene desplazamiento horizontal (`scrollWidth` es 900). «Keyboard», los dos campos, «Fit to notes» y el aviso están en una sola línea, y del aviso se lee al menos el número de notas. La preview se ve completa, y la ventana «Notes…» cabe entera en la pantalla.
-**Nota:** según el cálculo, quedan unos 140 px para un aviso de unos 280, así que se corta con puntos suspensivos. Con una ventana de 1280 px cabe entero.
+**Expected:** la página no tiene desplazamiento horizontal (`scrollWidth` es 900). «Keyboard», los dos campos, «Fit to notes», «88 keys» y el aviso están en una sola línea, y del aviso se lee al menos el número de notas. La preview se ve completa, y la ventana «Notes…» cabe entera en la pantalla.
+**Nota:** según el cálculo, quedan unos 80 px para un aviso de unos 280 (eran unos 140 antes de agregar «88 keys» en el paso 6b), así que se corta con puntos suspensivos. Con una ventana de 1280 px cabe entero.
 
 ### T10 — Medir la fluidez con 100 pistas
 **Step:** closing
@@ -191,6 +191,7 @@
 | 4 — Dibujo desde los ajustes | — (no agrega comportamiento; lo protege la suite actual) | — |
 | 5 — Dibujar dentro de los rangos | — (bastan las pruebas del plan) | — |
 | 6 — Rango del teclado | T2 | — |
+| 6b — Volver a las 88 teclas | — (basta la prueba del plan) | — |
 | 7 — Rango de cada pista | T5, T6 | — |
 | 8 — Rango de las pistas marcadas | T7, T8 | — |
 | 9 — Video y guardado | — (el paso son pruebas) | — |

@@ -74,6 +74,28 @@ test("warns about the notes outside the keyboard, and fits it to them", async ({
   await expect(highestInput).toHaveValue("C7");
 });
 
+test("brings back the 88 keys of a piano in one step", async ({ page }) => {
+  const lowestInput = getLowestNoteInput(page, "the keyboard");
+  const highestInput = getHighestNoteInput(page, "the keyboard");
+  const pianoButton = page.getByRole("button", { name: "Show the 88 keys of a piano" });
+  await page.getByLabel("Color of Cellos").fill("#ff0000");
+  await expect(pianoButton).toBeDisabled();
+  await page.getByRole("button", { name: "Fit to notes" }).click();
+  await expect(lowestInput).toHaveValue("C0");
+
+  await pianoButton.click();
+
+  await expect(lowestInput).toHaveValue("A-1");
+  await expect(highestInput).toHaveValue("C7");
+  await expect(page.getByText("1 note is outside the keyboard range")).toBeVisible();
+  await expect(pianoButton).toBeDisabled();
+  await expectNoteColorInPreview(page, CELLO_PITCH, [255, 0, 0]);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(lowestInput).toHaveValue("C0");
+  await expect(highestInput).toHaveValue("B7");
+});
+
 test("shows the part of the keyboard that is written", async ({ page }) => {
   const lowestInput = getLowestNoteInput(page, "the keyboard");
   const highestInput = getHighestNoteInput(page, "the keyboard");

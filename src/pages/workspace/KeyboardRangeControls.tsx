@@ -5,6 +5,7 @@
 
 import { useMemo } from "react";
 import type { MusicalWork } from "../../midi/musical-work";
+import { PIANO_RANGE } from "../../project-settings/create-default-project-settings";
 import {
   changeKeyboardRange,
   countNotesOutsideKeyboard,
@@ -13,6 +14,9 @@ import {
 import type { PitchRange, ProjectSettings } from "../../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../../project-settings/project-settings-editor";
 import { PitchRangeInputs } from "../../shared/PitchRangeInputs";
+
+const BUTTON_CLASSES =
+  "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 disabled:cursor-not-allowed disabled:opacity-50";
 
 interface KeyboardRangeControlsProps {
   work: MusicalWork;
@@ -27,9 +31,10 @@ export function KeyboardRangeControls({ work, settings, editor }: KeyboardRangeC
     [work, settings],
   );
   const fittedRange = useMemo(() => fitKeyboardRange(work, settings), [work, settings]);
-  const canFit =
-    fittedRange !== null &&
-    (fittedRange.lowestPitch !== lowestPitch || fittedRange.highestPitch !== highestPitch);
+
+  function isCurrentRange(range: PitchRange): boolean {
+    return range.lowestPitch === lowestPitch && range.highestPitch === highestPitch;
+  }
 
   function changeRange(change: Partial<PitchRange>) {
     editor.apply((currentSettings) => changeKeyboardRange(currentSettings, change));
@@ -56,11 +61,20 @@ export function KeyboardRangeControls({ work, settings, editor }: KeyboardRangeC
       />
       <button
         type="button"
-        className="shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-        disabled={!canFit}
+        className={BUTTON_CLASSES}
+        disabled={fittedRange === null || isCurrentRange(fittedRange)}
         onClick={() => changeRange(fittedRange ?? {})}
       >
         Fit to notes
+      </button>
+      <button
+        type="button"
+        aria-label="Show the 88 keys of a piano"
+        className={BUTTON_CLASSES}
+        disabled={isCurrentRange(PIANO_RANGE)}
+        onClick={() => changeRange(PIANO_RANGE)}
+      >
+        88 keys
       </button>
       {/* Always present, so that screen readers announce the warning when it appears. */}
       <p role="status" className="min-w-0 truncate text-warning-content">
