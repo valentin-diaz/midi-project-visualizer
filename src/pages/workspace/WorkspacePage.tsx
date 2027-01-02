@@ -1,4 +1,7 @@
-/** The screen of an open project: the preview, the playback controls and the track panel. */
+/**
+ * The screen of an open project: the preview, the playback controls, the keyboard range and
+ * the track panel.
+ */
 
 import { FrameTimingOverlay, isFrameTimingRequested } from "../../frame-timing/FrameTimingOverlay";
 import type { OpenProject } from "../../open-project/open-project";
@@ -8,6 +11,7 @@ import { useUndoShortcuts } from "../../project-settings/use-undo-shortcuts";
 import { useSaveBeforeLeaving } from "../../project-storage/use-save-before-leaving";
 import { TrackPanel } from "../../track-panel/TrackPanel";
 import { PianoRollPreview } from "../../video/PianoRollPreview";
+import { KeyboardRangeControls } from "./KeyboardRangeControls";
 
 interface WorkspacePageProps {
   project: OpenProject;
@@ -29,6 +33,7 @@ export function WorkspacePage({ project, areShortcutsEnabled }: WorkspacePagePro
           getPositionSeconds={() => clock.getPositionSeconds()}
         />
         <PlaybackControls clock={clock} areShortcutsEnabled={areShortcutsEnabled} />
+        <KeyboardRangeControls key={id} work={work} settings={settings} editor={settingsEditor} />
         {isFrameTimingRequested() && <FrameTimingOverlay clock={clock} />}
       </div>
       <TrackPanel key={id} work={work} editor={settingsEditor} />
