@@ -9,7 +9,8 @@ import {
   Texture,
   WebWorkerAdapter,
 } from "pixi.js";
-import type { TrackStyle } from "../project-settings/compute-track-styles";
+import { computeTrackStyles } from "../project-settings/compute-track-styles";
+import type { ProjectSettings } from "../project-settings/project-settings";
 import { computeVisibleNoteRectangles, type NoteTimeline } from "./piano-roll-layout";
 import type { VideoTheme } from "./video-theme";
 
@@ -37,15 +38,17 @@ export interface PianoRollRenderer {
 
 export function createPianoRollScene(
   timeline: NoteTimeline,
-  trackStyles: readonly TrackStyle[],
+  settings: ProjectSettings,
 ): PianoRollScene {
   return {
     timeline,
-    trackAppearances: trackStyles.map(({ color, opacityPercentage, isHidden }) => ({
-      tint: new Color(color).toNumber(),
-      alpha: opacityPercentage / 100,
-      isHidden,
-    })),
+    trackAppearances: computeTrackStyles(settings).map(
+      ({ color, opacityPercentage, isHidden }) => ({
+        tint: new Color(color).toNumber(),
+        alpha: opacityPercentage / 100,
+        isHidden,
+      }),
+    ),
   };
 }
 
