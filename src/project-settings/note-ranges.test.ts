@@ -125,6 +125,17 @@ it("counts the notes that the valid range leaves out, but not those at its ends"
 });
 
 describe("countNotesOutsideKeyboard", () => {
+  it("counts every note of a repeated pitch, in one track or in several", () => {
+    const repeatedWork = createWork([24, 24, 60], [24, 60]);
+    const repeatedSettings = createDefaultProjectSettings(repeatedWork, () => "#559ee7");
+    const narrowSettings = changeKeyboardRange(repeatedSettings, { lowestPitch: 48 });
+
+    expect(countNotesOutsideKeyboard(repeatedWork, narrowSettings)).toBe(3);
+    expect(
+      countNotesOutsideValidRange(repeatedWork.tracks[0], { lowestPitch: 48, highestPitch: null }),
+    ).toBe(2);
+  });
+
   it("counts the notes on both sides", () => {
     expect(countNotesOutsideKeyboard(work, settings)).toBe(1);
     expect(

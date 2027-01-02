@@ -3,12 +3,21 @@
  * and works out what is left out. The video, the track panel and the project screen use it.
  */
 
-import type { MusicalNote, MusicalTrack, MusicalWork } from "../midi/musical-work";
+import type { MusicalTrack, MusicalWork } from "../midi/musical-work";
 import { computeTrackStyles } from "./compute-track-styles";
 import type { PitchLimits, PitchRange, ProjectSettings } from "./project-settings";
 
 const HIGHEST_MIDI_PITCH = 127;
 const PITCHES_PER_OCTAVE = 12;
+
+/** How many notes there are of each pitch. */
+type PitchCounts = ReadonlyMap<number, number>;
+
+/**
+ * Kept because the ranges are worked out again with every change of the settings, many times per
+ * second during a drag, and a long work has too many notes for that. The tracks never change.
+ */
+const pitchCountsOfTracks = new WeakMap<MusicalTrack, PitchCounts>();
 
 export function isPitchInRange(pitch: number, { lowestPitch, highestPitch }: PitchLimits): boolean {
   return (
@@ -78,10 +87,10 @@ export function changeKeyboardRange(
 
 /** Where there is no limit, it is the lowest or highest note of the track, which has some. */
 export function computeShownRange(
-  { notes }: MusicalTrack,
+  track: MusicalTrack,
   { lowestPitch, highestPitch }: PitchLimits,
 ): PitchRange {
-  const usedRange = findUsedRange(notes);
+  const usedRange = findUsedRange([...getPitchCounts(track).keys()]);
   // A limit beyond the notes of the track must not make the range look reversed.
   return {
     lowestPitch:
@@ -91,27 +100,22 @@ export function computeShownRange(
   };
 }
 
-export function countNotesOutsideValidRange(
-  { notes }: MusicalTrack,
-  validRange: PitchLimits,
-): number {
-  return notes.filter(({ pitch }) => !isPitchInRange(pitch, validRange)).length;
+export function countNotesOutsideValidRange(track: MusicalTrack, validRange: PitchLimits): number {
+  return countNotesOutside([...getPitchCounts(track)], validRange);
 }
 
 /** Keyswitches and the notes of hidden tracks don't count: they would not be seen anyway. */
 export function countNotesOutsideKeyboard(work: MusicalWork, settings: ProjectSettings): number {
-  return listShownNotes(work, settings).filter(
-    ({ pitch }) => !isPitchInRange(pitch, settings.keyboardRange),
-  ).length;
+  return countNotesOutside(listShownPitchCounts(work, settings), settings.keyboardRange);
 }
 
 /** The whole octaves, from a C to a B, with all the notes. Null when there are none to show. */
 export function fitKeyboardRange(work: MusicalWork, settings: ProjectSettings): PitchRange | null {
-  const shownNotes = listShownNotes(work, settings);
-  if (shownNotes.length === 0) {
+  const shownPitches = listShownPitchCounts(work, settings).map(([pitch]) => pitch);
+  if (shownPitches.length === 0) {
     return null;
   }
-  const { lowestPitch, highestPitch } = findUsedRange(shownNotes);
+  const { lowestPitch, highestPitch } = findUsedRange(shownPitches);
   const endOfHighestOctave = findStartOfOctave(highestPitch) + PITCHES_PER_OCTAVE - 1;
   return {
     lowestPitch: findStartOfOctave(lowestPitch),
@@ -120,26 +124,45 @@ export function fitKeyboardRange(work: MusicalWork, settings: ProjectSettings): 
   };
 }
 
-/** The real notes of the tracks that are not hidden, wherever they are on the keyboard. */
-function listShownNotes(work: MusicalWork, settings: ProjectSettings): MusicalNote[] {
+function getPitchCounts(track: MusicalTrack): PitchCounts {
+  const knownPitchCounts = pitchCountsOfTracks.get(track);
+  if (knownPitchCounts) {
+    return knownPitchCounts;
+  }
+  const pitchCounts = new Map<number, number>();
+  for (const { pitch } of track.notes) {
+    pitchCounts.set(pitch, (pitchCounts.get(pitch) ?? 0) + 1);
+  }
+  pitchCountsOfTracks.set(track, pitchCounts);
+  return pitchCounts;
+}
+
+/** The real notes of the tracks that are not hidden. Several tracks can have the same pitch. */
+function listShownPitchCounts(
+  work: MusicalWork,
+  settings: ProjectSettings,
+): [pitch: number, noteCount: number][] {
   const trackStyles = computeTrackStyles(settings);
-  return work.tracks.flatMap(({ notes }, trackIndex) => {
+  return work.tracks.flatMap((track, trackIndex) => {
     const { validRange } = settings.tracks[trackIndex];
     return trackStyles[trackIndex].isHidden
       ? []
-      : notes.filter(({ pitch }) => isPitchInRange(pitch, validRange));
+      : [...getPitchCounts(track)].filter(([pitch]) => isPitchInRange(pitch, validRange));
   });
 }
 
-/** A loop, because Math.min can't take as many values as a long work has notes. */
-function findUsedRange(notes: readonly MusicalNote[]): PitchRange {
-  let lowestPitch = HIGHEST_MIDI_PITCH;
-  let highestPitch = 0;
-  for (const { pitch } of notes) {
-    lowestPitch = Math.min(lowestPitch, pitch);
-    highestPitch = Math.max(highestPitch, pitch);
-  }
-  return { lowestPitch, highestPitch };
+function countNotesOutside(
+  pitchCounts: readonly [pitch: number, noteCount: number][],
+  range: PitchLimits,
+): number {
+  return pitchCounts.reduce(
+    (total, [pitch, noteCount]) => (isPitchInRange(pitch, range) ? total : total + noteCount),
+    0,
+  );
+}
+
+function findUsedRange(pitches: readonly number[]): PitchRange {
+  return { lowestPitch: Math.min(...pitches), highestPitch: Math.max(...pitches) };
 }
 
 function findStartOfOctave(pitch: number): number {

@@ -6,7 +6,7 @@
 
 ## Verdict
 
-Lista para integrar: no hay bloqueantes, y los nueve pasos del plan (con el 6b) están hechos. La ventana «Notes…», que quedaba desactualizada si se deshacía un cambio mientras estaba abierta, ya está corregida (ver «Fixes applied»). Falta confirmar con la tarjeta gráfica real la fluidez al arrastrar la opacidad de un grupo (T10).
+Lista para integrar: no hay bloqueantes, y los nueve pasos del plan (con el 6b) están hechos. La ventana «Notes…», que quedaba desactualizada si se deshacía un cambio mientras estaba abierta, ya está corregida (ver «Fixes applied»). También la fluidez al arrastrar la opacidad de un grupo de 100 pistas (T10), que ahora cumple la meta.
 
 Las tablas y los hallazgos siguientes describen la rama antes de la corrección.
 
@@ -97,3 +97,35 @@ Sin errores de consola ni respuestas fallidas en las sondas de la aplicación.
   - Apagar el atajo no bastaba: Chrome deshacía entonces el último campo escrito, aunque no tuviera el foco. Por eso `useUndoShortcuts` retiene esas teclas también cuando está apagado. Lo mismo vale ahora para los diálogos que ya lo apagaban.
   - **Prueba:** «doesn't undo the project while the window of the notes is open», en `e2e/note-ranges.spec.ts`. Falló antes del cambio (la pista volvía a C0) y pasa después.
   - **Repetido:** `npm run check` → 182 pruebas; recorridos → 89 en Chromium y 10 en Chrome. Una ejecución intermedia, con cuatro exportaciones a la vez, falló en «blocks the app while exporting, and asks before leaving»: «Cancel» tardó más de 5 s. Con dos a la vez pasa, y sola, 4 de 4.
+- **El recuento de notas con cada cambio** (Consider, el primero). Medido por el usuario en su equipo, arrastrar la opacidad de un grupo de 100 pistas daba 82,6 % de cuadros a tiempo (101,8 fps, 1 467 cuadros), bajo la meta del 95 %. Ahora `note-ranges.ts` cuenta una sola vez cuántas notas tiene cada pista en cada altura.
+  - **Resultado:** 99,5 % a tiempo (103,5 fps, 2 221 cuadros), anotado en `docs/performance.md`. En un perfil de ese arrastre, recorrer las notas bajó de unos 7,4 ms por movimiento a menos de 0,1 ms.
+  - **Prueba:** «counts every note of a repeated pitch, in one track or in several», que protege el resumen nuevo. La fluidez no tiene prueba automática, porque depende del equipo.
+  - **Repetido:** `npm run check` → 183 pruebas; recorridos → 89 en Chromium y 10 en Chrome.
+- **Las notas que nunca se ven y la más larga** (Consider, el segundo). No se corrige, por decisión del usuario: el peor caso medido es de 2,8 ms por cuadro, y una nota larga dentro del piano ya tenía ese costo en `main`.
+
+## Pull request
+
+Comparado con `origin/main`.
+
+```text
+feat: choose which notes are shown
+```
+
+```markdown
+The user can now leave the keyswitches of a track out of the video, and choose which part of the keyboard fills its width. Keyswitches are notes that change how an instrument plays and don't sound, but they were drawn as music.
+
+- **Each track has a range of notes**, written with note names such as `G2`. The notes outside are not drawn, and the row says how many were left out. **Notes…** gives the same range to all the selected tracks.
+- **The keyboard has a range too.** The app warns about the real notes outside it, **Fit to notes** chooses the octaves that hold them all, and **88 keys** goes back to the piano. Hidden tracks and keyswitches don't count.
+- **Middle C is C3**, as in Cubase, Logic and Kontakt.
+- **Ranges are applied while drawing each frame**, so changing one doesn't sort the notes again. The preview and the export now receive the whole settings, so both apply the same ranges.
+- **While an open window turns the undo shortcuts off, their keys do nothing.** Left to Chrome, they would undo the last field written, even without the focus.
+- Projects saved by earlier versions open as before, with the 88 keys and no limits.
+
+## How it was tested
+
+- `npm run check`: types, linter and 183 unit tests pass.
+- `npm run test:e2e`: 99 browser journeys pass, including exporting and reopening a project with ranges. In earlier runs, three journeys that this branch doesn't change failed once each, and passed when repeated.
+- Smoothness with 100 tracks: 100% of the frames on time during playback, and 99.5% while dragging the opacity of a group with all of them.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
