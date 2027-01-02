@@ -1,11 +1,12 @@
 /**
  * Knows which project is on the screen and changes it for another. The app uses it for
- * everything that opens or closes a project.
+ * everything that opens or closes a project, and to go back to it after a reload.
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { MidiImportError } from "../midi/read-musical-work";
 import { describeProjectFailure } from "../project-storage/project-reservation";
+import { readRememberedProjectId, rememberProject } from "../project-storage/remembered-project";
 import { closeProject, createProject, type OpenProject, openStoredProject } from "./open-project";
 
 /** While it is blocked, for example by an export, requests to change the project do nothing. */
@@ -16,13 +17,39 @@ export function useOpenProject(isBlocked: boolean) {
   const [leaveRequest, setLeaveRequest] = useState<{ nextProject: OpenProject | null } | null>(
     null,
   );
+  /** The project that was on the screen before a reload, until it opens or fails. */
+  const [reopeningProjectId, setReopeningProjectId] = useState(readRememberedProjectId);
   const isChangingRef = useRef(false);
+
+  const reopenProject = useEffectEvent(() => {
+    if (reopeningProjectId !== null) {
+      void changeProject(() => loadReopeningProject(reopeningProjectId), describeOpenError);
+    }
+  });
+
+  useEffect(() => reopenProject(), []);
+
+  /**
+   * Ends the reopening here when it fails, and not after `changeProject`: in development,
+   * React runs the effect twice, and the second call returns while the first one still loads.
+   */
+  async function loadReopeningProject(projectId: string): Promise<OpenProject> {
+    try {
+      return await openStoredProject(projectId);
+    } catch (error) {
+      rememberProject(null);
+      setReopeningProjectId(null);
+      throw error;
+    }
+  }
 
   function showProject(nextProject: OpenProject | null) {
     if (openProject) {
       closeProject(openProject);
     }
     setOpenProject(nextProject);
+    setReopeningProjectId(null);
+    rememberProject(nextProject?.id ?? null);
     // Saves a new project for the first time. One already saved stays as it is.
     void nextProject?.autosave.saveNow();
   }
@@ -68,6 +95,8 @@ export function useOpenProject(isBlocked: boolean) {
   return {
     /** Null while the project list is shown. */
     openProject,
+    /** Whether the project shown before a reload is still opening. */
+    isReopeningProject: reopeningProjectId !== null,
     errorMessage,
     setErrorMessage,
     /** Whether to ask the user, because leaving the project would lose changes. */

@@ -20,6 +20,7 @@ export function App() {
   const isExportDialogOpen = videoExport.state !== null;
   const {
     openProject,
+    isReopeningProject,
     errorMessage,
     setErrorMessage,
     isLeaveQuestionOpen,
@@ -64,12 +65,13 @@ export function App() {
         </p>
       )}
       <main className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-        {openProject ? (
+        {openProject && (
           <WorkspacePage
             project={openProject}
             areShortcutsEnabled={!isExportDialogOpen && !isLeaveQuestionOpen}
           />
-        ) : (
+        )}
+        {!openProject && !isReopeningProject && (
           <ProjectListPage onOpen={openStoredProject} onErrorChange={setErrorMessage} />
         )}
       </main>
