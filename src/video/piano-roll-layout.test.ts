@@ -1,3 +1,5 @@
+/** Checks where the notes are drawn at each instant, and which ones are left out. */
+
 import { describe, expect, it } from "vitest";
 import type { MusicalNote } from "../midi/musical-work";
 import { computeVisibleNoteRectangles, createNoteTimeline } from "./piano-roll-layout";
@@ -11,12 +13,18 @@ const testTheme: VideoTheme = {
   notes: { visibleSecondsAhead: 4, gap: 0, minimumHeight: 10 },
 };
 
-function computeRectanglesOfNotes(notes: MusicalNote[], timeSeconds: number) {
+const PIANO_RANGE = { lowestPitch: 21, highestPitch: 108 };
+
+function computeRectanglesOfNotes(
+  notes: MusicalNote[],
+  timeSeconds: number,
+  keyboardRange = PIANO_RANGE,
+) {
   const timeline = createNoteTimeline({
     tracks: [{ name: "Violins", notes }],
     durationSeconds: 100,
   });
-  return computeVisibleNoteRectangles(timeline, timeSeconds, testTheme, () => false);
+  return computeVisibleNoteRectangles(timeline, timeSeconds, testTheme, keyboardRange, () => true);
 }
 
 describe("computeVisibleNoteRectangles", () => {
@@ -78,17 +86,23 @@ describe("computeVisibleNoteRectangles", () => {
     expect(rectangle.height).toBeCloseTo(10);
   });
 
-  it("omits pitches outside the 88 keys", () => {
-    const notes = [20, 21, 108, 109].map((pitch) => ({
+  it("fills the width with the keyboard range, and omits the notes outside it", () => {
+    const notes = [59, 60, 69, 70].map((pitch) => ({
       pitch,
       startSeconds: 0,
       durationSeconds: 1,
     }));
 
-    expect(computeRectanglesOfNotes(notes, 0)).toHaveLength(2);
+    const rectangles = computeRectanglesOfNotes(notes, 0, { lowestPitch: 60, highestPitch: 69 });
+
+    // Ten keys across 880 pixels.
+    expect(rectangles.map(({ x, width }) => ({ x, width }))).toEqual([
+      { x: 0, width: 88 },
+      { x: 792, width: 88 },
+    ]);
   });
 
-  it("omits the notes of hidden tracks", () => {
+  it("omits the notes that must not be shown", () => {
     const notes = [{ pitch: 21, startSeconds: 0, durationSeconds: 1 }];
     const timeline = createNoteTimeline({
       tracks: [
@@ -102,7 +116,8 @@ describe("computeVisibleNoteRectangles", () => {
       timeline,
       0,
       testTheme,
-      (trackIndex) => trackIndex === 0,
+      PIANO_RANGE,
+      ({ trackIndex }) => trackIndex === 1,
     );
 
     expect(rectangles.map((rectangle) => rectangle.trackIndex)).toEqual([1]);
