@@ -43,7 +43,7 @@
 1. `npm run check`
 2. `npm run build`
 3. `npm run test:e2e`
-**Expected:** los tres terminan con código 0, y el segundo crea `dist/`. El tercero informa `93 passed`: los 77 actuales, 11 del plan y 5 de este documento.
+**Expected:** los tres terminan con código 0, y el segundo crea `dist/`. El tercero informa `95 passed`: los 77 actuales, 11 del plan, 5 de este documento y 2 de la revisión de la fila más cargada (paso 7, Verify 3).
 
 ### T2 — Escribir una nota con un clic y el teclado
 **Step:** 6

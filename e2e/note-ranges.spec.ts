@@ -7,7 +7,7 @@ import {
   createNoteOn,
   createTrackName,
 } from "../test-support/midi-file-builder";
-import { expectNoteColorInPreview } from "../test-support/note-colors";
+import { BACKGROUND_COLOR, expectNoteColorInPreview } from "../test-support/note-colors";
 
 const VIOLIN_KEYSWITCH = 24;
 const VIOLIN_PITCH = 72;
@@ -150,3 +150,132 @@ test("doesn't count the notes of hidden tracks", async ({ page }) => {
 
   await expect(page.getByRole("button", { name: "Fit to notes" })).toBeDisabled();
 });
+
+test("hides the keyswitches of one track, and brings them back", async ({ page }) => {
+  const lowestInput = getLowestNoteInput(page, "Violins");
+  const highestInput = getHighestNoteInput(page, "Violins");
+  const showAllNotesButton = page.getByRole("button", { name: "Show all notes of Violins" });
+  await page.getByLabel("Color of Violins").fill("#ff0000");
+  await page.getByLabel("Color of Cellos").fill("#0000ff");
+  await expect(lowestInput).toHaveValue("C0");
+  await expect(highestInput).toHaveValue("C4");
+  await expectNoteColorInPreview(page, VIOLIN_KEYSWITCH, [255, 0, 0]);
+  await expect(showAllNotesButton).toBeHidden();
+
+  await lowestInput.fill("g2");
+  await lowestInput.press("Enter");
+
+  await expect(lowestInput).toHaveValue("G2");
+  await expect(highestInput).toHaveValue("C4");
+  await expect(page.getByText("1 note left out")).toBeVisible();
+  await expectNoteColorInPreview(page, VIOLIN_KEYSWITCH, BACKGROUND_COLOR);
+  await expectNoteColorInPreview(page, VIOLIN_PITCH, [255, 0, 0]);
+  await expectNoteColorInPreview(page, CELLO_KEYSWITCH, [0, 0, 255]);
+
+  // Leaving the field empty removes only its limit.
+  await lowestInput.fill("");
+  await lowestInput.press("Enter");
+  await expect(lowestInput).toHaveValue("C0");
+  await expect(showAllNotesButton).toBeHidden();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(lowestInput).toHaveValue("G2");
+  await showAllNotesButton.dblclick();
+  await expect(lowestInput).toHaveValue("C0");
+  await expectNoteColorInPreview(page, VIOLIN_KEYSWITCH, [255, 0, 0]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(lowestInput).toHaveValue("G2");
+});
+
+test("responds to a click that also confirms a note", async ({ page }) => {
+  // Confirming adds a line to the first row, which moves the second one.
+  await getLowestNoteInput(page, "Violins").fill("G2");
+  await page.getByRole("button", { name: "Hide Cellos" }).click();
+
+  await expect(page.getByText("1 note left out")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show Cellos" })).toBeVisible();
+});
+
+test("fits the keyboard without the keyswitches", async ({ page }) => {
+  await getLowestNoteInput(page, "Violins").fill("G2");
+  await getLowestNoteInput(page, "Cellos").fill("C2");
+  await page.getByRole("button", { name: "Fit to notes" }).click();
+
+  await expect(getLowestNoteInput(page, "the keyboard")).toHaveValue("C2");
+  await expect(getHighestNoteInput(page, "the keyboard")).toHaveValue("B7");
+  await expect(page.getByText("outside the keyboard range")).toBeHidden();
+});
+
+test("shows an end that nobody chose in a softer color", async ({ page }) => {
+  const lowestInput = getLowestNoteInput(page, "Violins");
+  const highestInput = getHighestNoteInput(page, "Violins");
+  const readTextColor = (input: typeof lowestInput) =>
+    input.evaluate((element) => getComputedStyle(element).color);
+  const automaticColor = await readTextColor(lowestInput);
+  expect(await readTextColor(highestInput)).toBe(automaticColor);
+
+  await lowestInput.fill("G2");
+  await lowestInput.press("Enter");
+
+  await expect(lowestInput).toHaveValue("G2");
+  await expect(lowestInput).not.toHaveCSS("color", automaticColor);
+  await expect(highestInput).toHaveCSS("color", automaticColor);
+});
+
+test("fits the keyboard with the click that also confirms a note", async ({ page }) => {
+  const fitButton = page.getByRole("button", { name: "Fit to notes" });
+  await fitButton.click();
+  await expect(getLowestNoteInput(page, "the keyboard")).toHaveValue("C0");
+  await expect(fitButton).toBeDisabled();
+  await getLowestNoteInput(page, "Violins").fill("G2");
+
+  // The button is enabled in the middle of this click. A locator would wait for it before.
+  const buttonBox = await fitButton.boundingBox();
+  if (!buttonBox) {
+    throw new Error("The button is not on the screen.");
+  }
+  await page.mouse.click(buttonBox.x + buttonBox.width / 2, buttonBox.y + buttonBox.height / 2);
+
+  await expect(getLowestNoteInput(page, "Violins")).toHaveValue("G2");
+  await expect(getLowestNoteInput(page, "the keyboard")).toHaveValue("C1");
+  await expect(getHighestNoteInput(page, "the keyboard")).toHaveValue("B7");
+  await expect(fitButton).toBeDisabled();
+});
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 900, height: 600 },
+]) {
+  test(`fits the fullest row in the panel at ${viewport.width} pixels`, async ({ page }) => {
+    const trackName = "First violins, long articulations";
+    await page.setViewportSize(viewport);
+    await page.getByLabel("MIDI file").setInputFiles({
+      name: "long name.mid",
+      mimeType: "audio/midi",
+      buffer: Buffer.from(createMidiFileBytes([createHeldNotes(trackName, [24, 72])])),
+    });
+    await page.getByRole("checkbox", { name: `Select ${trackName}` }).check();
+    await page.getByRole("button", { name: "Move to…" }).click();
+    await page.getByRole("menuitem", { name: "New group" }).click();
+    const row = page.getByRole("list", { name: "Tracks in Group 1" }).getByRole("listitem");
+    await expect(row).toHaveCount(1);
+
+    await page.getByLabel(`Color of ${trackName}`).fill("#ff0000");
+    await page.getByRole("slider", { name: `Opacity of ${trackName}` }).focus();
+    await page.keyboard.press("PageDown");
+    await getLowestNoteInput(page, trackName).fill("G2");
+    await getLowestNoteInput(page, trackName).press("Enter");
+
+    await expect(row.getByText("1 note left out")).toBeVisible();
+    await expect(row.getByRole("button", { name: "Use group color" })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Use group opacity" })).toBeVisible();
+    const panel = page.getByRole("complementary", { name: "Tracks" });
+    const overflowingBoxCount = await panel.evaluate(
+      (element) =>
+        [element, ...element.querySelectorAll("div, ul, li")].filter(
+          ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
+        ).length,
+    );
+    expect(overflowingBoxCount).toBe(0);
+  });
+}
