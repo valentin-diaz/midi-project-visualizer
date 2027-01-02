@@ -18,6 +18,7 @@ const trackThatInherits: TrackSettings = {
   opacityPercentage: null,
   isHidden: false,
   groupId: 1,
+  validRange: { lowestPitch: null, highestPitch: null },
 };
 
 it("uses the look of the group, except for what the track has of its own", () => {
@@ -29,6 +30,7 @@ it("uses the look of the group, except for what the track has of its own", () =>
       { ...trackThatInherits, color: "#00ff00", opacityPercentage: 100, groupId: null },
     ],
     groups: [strings],
+    keyboardRange: { lowestPitch: 21, highestPitch: 108 },
   };
 
   expect(computeTrackStyles(settings)).toEqual([

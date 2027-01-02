@@ -3,6 +3,18 @@
  * track panel makes these changes, and the preview, the export and the saving use the result.
  */
 
+/** Both ends are included. They are MIDI note numbers, from 0 to 127. */
+export interface PitchRange {
+  lowestPitch: number;
+  highestPitch: number;
+}
+
+/** A range where null means that there is no limit on that side. */
+export interface PitchLimits {
+  lowestPitch: number | null;
+  highestPitch: number | null;
+}
+
 export interface TrackSettings {
   /** The name shown to people. The original one stays in the MusicalTrack. */
   visibleName: string;
@@ -14,6 +26,11 @@ export interface TrackSettings {
   isHidden: boolean;
   /** Null when the track is in no group. */
   groupId: number | null;
+  /**
+   * The real notes of the track. The others are keyswitches: they change how an instrument
+   * plays and don't sound, so they are not drawn.
+   */
+  validRange: PitchLimits;
 }
 
 /** Tracks that share a look. The user creates it: a MIDI file has no groups. */
@@ -35,6 +52,8 @@ export interface ProjectSettings {
   tracks: TrackSettings[];
   /** In the order in which they were created. */
   groups: TrackGroup[];
+  /** The notes that fill the width of the video. */
+  keyboardRange: PitchRange;
 }
 
 export function changeTrack(

@@ -8,7 +8,14 @@ import { changeGroup, createGroup, deleteGroup, moveTracksToGroup } from "./trac
 const AUTOMATIC_COLOR = "#ffffff";
 
 function createTrack(visibleName: string, color: string): TrackSettings {
-  return { visibleName, color, opacityPercentage: 100, isHidden: false, groupId: null };
+  return {
+    visibleName,
+    color,
+    opacityPercentage: 100,
+    isHidden: false,
+    groupId: null,
+    validRange: { lowestPitch: null, highestPitch: null },
+  };
 }
 
 const settings: ProjectSettings = {
@@ -18,6 +25,7 @@ const settings: ProjectSettings = {
     createTrack("Flute", "#00ff00"),
   ],
   groups: [],
+  keyboardRange: { lowestPitch: 21, highestPitch: 108 },
 };
 
 function listColors(anySettings: ProjectSettings): string[] {
