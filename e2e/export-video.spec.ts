@@ -87,27 +87,34 @@ async function readVideoProperties(page: Page) {
 }
 
 /** Reads the first frame of the video, where the note of that pitch sounds. */
-async function readNoteColorInVideo(page: Page, pitch: number): Promise<RgbColor> {
-  return page.evaluate(async ({ horizontalFraction, verticalFraction }): Promise<RgbColor> => {
-    const storageFolder = await navigator.storage.getDirectory();
-    const file = await (await storageFolder.getFileHandle("steady.mp4")).getFile();
-    const video = document.createElement("video");
-    video.src = URL.createObjectURL(file);
-    await new Promise((resolve, reject) => {
-      video.onseeked = resolve;
-      video.onerror = reject;
-      video.currentTime = 0.5 / 60;
-    });
-    const context = new OffscreenCanvas(video.videoWidth, video.videoHeight).getContext("2d");
-    if (!context) {
-      throw new Error("The browser could not create a canvas.");
-    }
-    context.drawImage(video, 0, 0);
-    const x = Math.floor(video.videoWidth * horizontalFraction);
-    const y = Math.floor(video.videoHeight * verticalFraction);
-    const [red, green, blue] = context.getImageData(x, y, 1, 1).data;
-    return [red, green, blue];
-  }, locateNoteAtStart(pitch));
+async function readNoteColorInVideo(
+  page: Page,
+  pitch: number,
+  keyboardRange?: Parameters<typeof locateNoteAtStart>[1],
+): Promise<RgbColor> {
+  return page.evaluate(
+    async ({ horizontalFraction, verticalFraction }): Promise<RgbColor> => {
+      const storageFolder = await navigator.storage.getDirectory();
+      const file = await (await storageFolder.getFileHandle("steady.mp4")).getFile();
+      const video = document.createElement("video");
+      video.src = URL.createObjectURL(file);
+      await new Promise((resolve, reject) => {
+        video.onseeked = resolve;
+        video.onerror = reject;
+        video.currentTime = 0.5 / 60;
+      });
+      const context = new OffscreenCanvas(video.videoWidth, video.videoHeight).getContext("2d");
+      if (!context) {
+        throw new Error("The browser could not create a canvas.");
+      }
+      context.drawImage(video, 0, 0);
+      const x = Math.floor(video.videoWidth * horizontalFraction);
+      const y = Math.floor(video.videoHeight * verticalFraction);
+      const [red, green, blue] = context.getImageData(x, y, 1, 1).data;
+      return [red, green, blue];
+    },
+    locateNoteAtStart(pitch, keyboardRange),
+  );
 }
 
 /** Average difference per color channel, from 0 to 255, between an image and a video frame. */
@@ -380,4 +387,29 @@ test("exports the look that tracks take from their group", async ({ page }) => {
   expect(measureColorDistance(inheritedColor, [182, 4, 5])).toBeLessThan(allowedDistance);
   const ownColor = await readNoteColorInVideo(page, 48);
   expect(measureColorDistance(ownColor, [3, 4, 184])).toBeLessThan(allowedDistance);
+});
+
+test("exports only the notes inside the ranges of the preview", async ({ page }) => {
+  await openWork(page, 6);
+  const keyboardRange = { lowestPitch: 48, highestPitch: 83 };
+  await page.getByLabel("Color of Track from 72").fill("#ff0000");
+  await page.getByRole("button", { name: "Fit to notes" }).click();
+  // The first note of this track, 48, is now treated as a keyswitch.
+  const lowestInput = page.getByRole("textbox", { name: "Lowest note of Track from 48" });
+  await lowestInput.fill("C#2");
+  await lowestInput.press("Enter");
+  await expectNoteColorInPreview(page, 72, [255, 0, 0], keyboardRange);
+  await expectNoteColorInPreview(page, 48, BACKGROUND_COLOR, keyboardRange);
+
+  await startExport(page);
+  await expect(page.getByRole("alertdialog", { name: "Video exported" })).toBeVisible({
+    timeout: 150_000,
+  });
+
+  // The same margin as in the tests above.
+  const allowedDistance = 20;
+  const shownColor = await readNoteColorInVideo(page, 72, keyboardRange);
+  expect(measureColorDistance(shownColor, [255, 0, 0])).toBeLessThan(allowedDistance);
+  const leftOutColor = await readNoteColorInVideo(page, 48, keyboardRange);
+  expect(measureColorDistance(leftOutColor, BACKGROUND_COLOR)).toBeLessThan(allowedDistance);
 });
