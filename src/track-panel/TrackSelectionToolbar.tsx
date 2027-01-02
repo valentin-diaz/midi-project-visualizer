@@ -1,9 +1,10 @@
 /** The bar above the tracks. It selects them, and offers what can be done with the selection. */
 
 import { type MouseEvent, useRef } from "react";
-import type { TrackGroup } from "../project-settings/project-settings";
+import type { PitchLimits, TrackGroup } from "../project-settings/project-settings";
 import { isRepeatedClick } from "../shared/is-repeated-click";
 import { MoveTracksMenu } from "./MoveTracksMenu";
+import { NoteRangePopover } from "./NoteRangePopover";
 import { SelectionCheckbox } from "./SelectionCheckbox";
 
 const BUTTON_CLASSES = "shrink-0 cursor-pointer rounded border border-outline px-2 py-0.5 text-sm";
@@ -20,6 +21,11 @@ interface TrackSelectionToolbarProps {
   onGroupCreate: () => void;
   /** Null takes the selected tracks out of their groups. */
   onMove: (groupId: number | null) => void;
+  /** The range that the selected tracks share. An end where they differ is missing. */
+  sharedLimits: Partial<PitchLimits>;
+  /** Changes the range of the selected tracks, which stay selected. */
+  onValidRangeChange: (change: Partial<PitchLimits>) => void;
+  onNoteRangeOpenChange: (isOpen: boolean) => void;
 }
 
 export function TrackSelectionToolbar({
@@ -30,6 +36,9 @@ export function TrackSelectionToolbar({
   onSelectionClear,
   onGroupCreate,
   onMove,
+  sharedLimits,
+  onValidRangeChange,
+  onNoteRangeOpenChange,
 }: TrackSelectionToolbarProps) {
   const selectAllRef = useRef<HTMLInputElement>(null);
   const selectedFoundCount = foundTrackIndexes.filter((trackIndex) =>
@@ -68,6 +77,11 @@ export function TrackSelectionToolbar({
       {selectedTrackIndexes.size > 0 ? (
         <>
           <MoveTracksMenu groups={groups} onMoveToNewGroup={onGroupCreate} onMove={handleMove} />
+          <NoteRangePopover
+            sharedLimits={sharedLimits}
+            onValidRangeChange={onValidRangeChange}
+            onOpenChange={onNoteRangeOpenChange}
+          />
           <button type="button" className={BUTTON_CLASSES} onClick={onSelectionClear}>
             Clear
           </button>

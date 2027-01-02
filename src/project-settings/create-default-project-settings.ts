@@ -4,7 +4,10 @@
  */
 
 import type { MusicalWork } from "../midi/musical-work";
-import type { ProjectSettings } from "./project-settings";
+import type { PitchRange, ProjectSettings } from "./project-settings";
+
+/** The 88 keys of a piano. The project screen also offers to come back to them. */
+export const PIANO_RANGE: PitchRange = { lowestPitch: 21, highestPitch: 108 };
 
 /** The caller chooses the colors, so that the settings don't depend on how the video looks. */
 export function createDefaultProjectSettings(
@@ -18,8 +21,10 @@ export function createDefaultProjectSettings(
       opacityPercentage: 100,
       isHidden: false,
       groupId: null,
+      validRange: { lowestPitch: null, highestPitch: null },
     })),
     groups: [],
+    keyboardRange: PIANO_RANGE,
   };
 }
 

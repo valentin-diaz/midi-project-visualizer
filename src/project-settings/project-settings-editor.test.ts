@@ -12,9 +12,11 @@ const initialSettings: ProjectSettings = {
       opacityPercentage: 100,
       isHidden: false,
       groupId: null,
+      validRange: { lowestPitch: null, highestPitch: null },
     },
   ],
   groups: [],
+  keyboardRange: { lowestPitch: 21, highestPitch: 108 },
 };
 
 function setOpacity(opacityPercentage: number) {

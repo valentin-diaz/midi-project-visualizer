@@ -1,4 +1,4 @@
-/** Checks the names, colors and other settings a work starts with. */
+/** Checks the names, colors, ranges and other settings a work starts with. */
 
 import { expect, it } from "vitest";
 import { createDefaultProjectSettings } from "./create-default-project-settings";
@@ -23,6 +23,7 @@ it("starts with the names of the file and the given colors", () => {
         opacityPercentage: 100,
         isHidden: false,
         groupId: null,
+        validRange: { lowestPitch: null, highestPitch: null },
       },
       {
         visibleName: "Track 2",
@@ -30,9 +31,11 @@ it("starts with the names of the file and the given colors", () => {
         opacityPercentage: 100,
         isHidden: false,
         groupId: null,
+        validRange: { lowestPitch: null, highestPitch: null },
       },
     ],
     groups: [],
+    keyboardRange: { lowestPitch: 21, highestPitch: 108 },
   });
 });
 

@@ -1,16 +1,25 @@
 /** One track of the track panel, with the controls that change its look. */
 
 import { memo } from "react";
+import type { MusicalTrack } from "../midi/musical-work";
 import { computeTrackStyle } from "../project-settings/compute-track-styles";
 import {
+  changeValidRanges,
+  computeShownRange,
+  countNotesOutsideValidRange,
+} from "../project-settings/note-ranges";
+import {
   changeTrack,
+  type PitchLimits,
   showOnlyTrack,
   type TrackGroup,
   type TrackSettings,
 } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
+import { blockRepeatedClick } from "../shared/block-repeated-click";
 import { isRepeatedClick } from "../shared/is-repeated-click";
 import { NameInput } from "../shared/NameInput";
+import { PitchRangeInputs } from "../shared/PitchRangeInputs";
 import { ColorInput } from "./ColorInput";
 import { OpacitySlider } from "./OpacitySlider";
 import { SelectionCheckbox } from "./SelectionCheckbox";
@@ -22,10 +31,14 @@ interface TrackRowProps {
   editor: ProjectSettingsEditor;
   trackIndex: number;
   track: TrackSettings;
+  /** The track as the MIDI file has it. */
+  originalTrack: MusicalTrack;
   /** Null when the track is in no group. */
   group: TrackGroup | null;
   defaultName: string;
   isOriginalNameShown: boolean;
+  /** Whether to tell how many notes the valid range leaves out. */
+  isLeftOutCountShown: boolean;
   isSelected: boolean;
   onSelectionChange: (trackIndexes: readonly number[], isSelected: boolean) => void;
 }
@@ -35,14 +48,17 @@ export const TrackRow = memo(function TrackRow({
   editor,
   trackIndex,
   track,
+  originalTrack,
   group,
   defaultName,
   isOriginalNameShown,
+  isLeftOutCountShown,
   isSelected,
   onSelectionChange,
 }: TrackRowProps) {
-  const { visibleName, isHidden } = track;
+  const { visibleName, isHidden, validRange } = track;
   const style = computeTrackStyle(track, group);
+  const shownRange = computeShownRange(originalTrack, validRange);
   const hasOwnColor = group !== null && track.color !== null;
   const hasOwnOpacity = group !== null && track.opacityPercentage !== null;
 
@@ -56,6 +72,10 @@ export const TrackRow = memo(function TrackRow({
 
   function finishChange() {
     editor.finishContinuousChange();
+  }
+
+  function changeValidRange(change: Partial<PitchLimits>) {
+    editor.apply((settings) => changeValidRanges(settings, [trackIndex], change));
   }
 
   return (
@@ -99,6 +119,37 @@ export const TrackRow = memo(function TrackRow({
       {isOriginalNameShown && (
         <p className="truncate text-content-muted text-sm">{`Originally ${defaultName}`}</p>
       )}
+      <div className="flex items-center gap-2 text-sm">
+        <p className="text-content-muted">Notes</p>
+        <PitchRangeInputs
+          ownerName={visibleName}
+          lowestPitch={shownRange.lowestPitch}
+          highestPitch={shownRange.highestPitch}
+          isLowestAutomatic={validRange.lowestPitch === null}
+          isHighestAutomatic={validRange.highestPitch === null}
+          onLowestPitchChange={(newPitch) => changeValidRange({ lowestPitch: newPitch })}
+          onHighestPitchChange={(newPitch) => changeValidRange({ highestPitch: newPitch })}
+        />
+      </div>
+      {isLeftOutCountShown && (
+        <div className="flex gap-4 text-sm">
+          <p className="text-content-muted">
+            {describeLeftOutNotes(countNotesOutsideValidRange(originalTrack, validRange))}
+          </p>
+          <button
+            type="button"
+            aria-label={`Show all notes of ${visibleName}`}
+            className={RESTORE_BUTTON_CLASSES}
+            onClick={(event) => {
+              // This line disappears, and the next track would get the second click.
+              blockRepeatedClick(event);
+              changeValidRange({ lowestPitch: null, highestPitch: null });
+            }}
+          >
+            Show all notes
+          </button>
+        </div>
+      )}
       <OpacitySlider
         ownerName={visibleName}
         opacityPercentage={style.opacityPercentage}
@@ -140,3 +191,7 @@ export const TrackRow = memo(function TrackRow({
     </li>
   );
 });
+
+function describeLeftOutNotes(noteCount: number): string {
+  return noteCount === 1 ? "1 note left out" : `${noteCount} notes left out`;
+}

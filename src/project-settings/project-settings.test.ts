@@ -19,12 +19,14 @@ function createTrack(visibleName: string): TrackSettings {
     opacityPercentage: 100,
     isHidden: false,
     groupId: null,
+    validRange: { lowestPitch: null, highestPitch: null },
   };
 }
 
 const settings: ProjectSettings = {
   tracks: [createTrack("Violins"), createTrack("Violas"), createTrack("Cellos")],
   groups: [],
+  keyboardRange: { lowestPitch: 21, highestPitch: 108 },
 };
 
 function listHiddenStates(anySettings: ProjectSettings): boolean[] {

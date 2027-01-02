@@ -77,7 +77,9 @@ async function forgetNewerSettings(page: Page, projectName: string) {
     delete project.settings.tracks[0].opacityPercentage;
     delete project.settings.tracks[0].isHidden;
     delete project.settings.tracks[0].groupId;
+    delete project.settings.tracks[0].validRange;
     delete project.settings.groups;
+    delete project.settings.keyboardRange;
     await waitFor(store.put(project));
     database.close();
   }, projectName);
@@ -292,6 +294,13 @@ test("completes the settings of a project saved by an older version", async ({ p
   await expect(page.getByLabel("Color of Violins")).toHaveValue("#ff0000");
   await expect(opacitySlider).toHaveAttribute("aria-valuenow", "100");
   await expect(page.getByRole("button", { name: "Hide Violins" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Lowest note of Violins" })).toHaveValue("C4");
+  await expect(page.getByRole("textbox", { name: "Lowest note of the keyboard" })).toHaveValue(
+    "A-1",
+  );
+  await expect(page.getByRole("textbox", { name: "Highest note of the keyboard" })).toHaveValue(
+    "C7",
+  );
   await expectNoteColorInPreview(page, 72, [255, 0, 0]);
 
   await opacitySlider.focus();
@@ -636,4 +645,22 @@ test("keeps the groups of a project, and what its tracks have of their own", asy
   await expectNoteColorInPreview(page, 48, [0, 0, 255]);
   await expect(page.getByRole("button", { name: "Use group color for Cellos" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Use group color for Violins" })).toBeHidden();
+});
+
+test("keeps the ranges of notes of a project", async ({ page }) => {
+  await importDuet(page, "ranges");
+  const lowestOfViolins = page.getByRole("textbox", { name: "Lowest note of Violins" });
+  const highestOfKeyboard = page.getByRole("textbox", { name: "Highest note of the keyboard" });
+  await lowestOfViolins.fill("D4");
+  await lowestOfViolins.press("Enter");
+  await highestOfKeyboard.fill("C5");
+  await highestOfKeyboard.press("Enter");
+
+  await goToProjectList(page);
+  await page.reload();
+  await openProject(page, "ranges");
+
+  await expect(lowestOfViolins).toHaveValue("D4");
+  await expect(page.getByText("1 note left out")).toBeVisible();
+  await expect(highestOfKeyboard).toHaveValue("C5");
 });

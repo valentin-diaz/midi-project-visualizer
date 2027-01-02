@@ -4,7 +4,8 @@ import { useCallback, useMemo, useState } from "react";
 import type { MusicalWork } from "../midi/musical-work";
 import { findTrackGroup } from "../project-settings/compute-track-styles";
 import { getDefaultTrackName } from "../project-settings/create-default-project-settings";
-import { showAllTracks } from "../project-settings/project-settings";
+import { changeValidRanges, findSharedLimits } from "../project-settings/note-ranges";
+import { type PitchLimits, showAllTracks } from "../project-settings/project-settings";
 import type { ProjectSettingsEditor } from "../project-settings/project-settings-editor";
 import { createGroup, getNextGroupId, moveTracksToGroup } from "../project-settings/track-groups";
 import { useProjectSettings } from "../project-settings/use-project-settings";
@@ -20,9 +21,11 @@ import { useValueHeldWhilePressing } from "./use-value-held-while-pressing";
 interface TrackPanelProps {
   work: MusicalWork;
   editor: ProjectSettingsEditor;
+  /** Tells when the window with the range of the selected tracks opens and closes. */
+  onNoteRangeOpenChange: (isOpen: boolean) => void;
 }
 
-export function TrackPanel({ work, editor }: TrackPanelProps) {
+export function TrackPanel({ work, editor, onNoteRangeOpenChange }: TrackPanelProps) {
   const settings = useProjectSettings(editor);
   const { tracks, groups } = settings;
   const [searchText, setSearchText] = useState("");
@@ -34,15 +37,18 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
     () => work.tracks.map((_, trackIndex) => getDefaultTrackName(work, trackIndex)),
     [work],
   );
-  // A click elsewhere also confirms the name being written. These names decide which rows
-  // are shown and their height, so they wait for the click to reach its button.
-  const { trackNames, groupNames } = useValueHeldWhilePressing({
+  // A click elsewhere also confirms the name or the note being written. These values decide
+  // which rows are shown and their height, so they wait for the click to reach its button.
+  const { trackNames, groupNames, haveValidRangeLimits } = useValueHeldWhilePressing({
     trackNames: tracks.map((track, trackIndex) => ({
       visibleName: track.visibleName,
       defaultName: defaultNames[trackIndex],
       groupName: findTrackGroup(track, groups)?.visibleName ?? null,
     })),
     groupNames: groups.map(({ id, visibleName }) => ({ id, visibleName })),
+    haveValidRangeLimits: tracks.map(
+      ({ validRange }) => validRange.lowestPitch !== null || validRange.highestPitch !== null,
+    ),
   });
   const isSearching = searchText.trim() !== "";
   const foundTrackIndexes = findTracksByName(trackNames, searchText);
@@ -102,6 +108,12 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
     clearSelection();
   }
 
+  function changeSelectedValidRanges(change: Partial<PitchLimits>) {
+    editor.apply((currentSettings) =>
+      changeValidRanges(currentSettings, [...selectedTrackIndexes], change),
+    );
+  }
+
   return (
     <aside
       aria-label="Tracks"
@@ -133,6 +145,9 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
         onSelectionClear={clearSelection}
         onGroupCreate={addGroup}
         onMove={moveSelectedTracks}
+        sharedLimits={findSharedLimits(settings, [...selectedTrackIndexes])}
+        onValidRangeChange={changeSelectedValidRanges}
+        onNoteRangeOpenChange={onNoteRangeOpenChange}
       />
       {sections.length === 0 && <p className="px-3 pb-3 text-content-muted">No tracks match.</p>}
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -164,11 +179,13 @@ export function TrackPanel({ work, editor }: TrackPanelProps) {
                       editor={editor}
                       trackIndex={trackIndex}
                       track={tracks[trackIndex]}
+                      originalTrack={work.tracks[trackIndex]}
                       group={group}
                       defaultName={defaultNames[trackIndex]}
                       isOriginalNameShown={
                         trackNames[trackIndex].visibleName !== trackNames[trackIndex].defaultName
                       }
+                      isLeftOutCountShown={haveValidRangeLimits[trackIndex]}
                       isSelected={selectedTrackIndexes.has(trackIndex)}
                       onSelectionChange={changeSelection}
                     />

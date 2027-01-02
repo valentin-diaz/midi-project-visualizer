@@ -12,8 +12,10 @@ const ungroupedSettings: ProjectSettings = {
     opacityPercentage: 100,
     isHidden: false,
     groupId: null,
+    validRange: { lowestPitch: null, highestPitch: null },
   })),
   groups: [],
+  keyboardRange: { lowestPitch: 21, highestPitch: 108 },
 };
 // Group 1 has Violins and Cellos; group 2 is empty.
 const settings = createGroup(createGroup(ungroupedSettings, [0, 2], "#ffffff"), [], "#ffffff");

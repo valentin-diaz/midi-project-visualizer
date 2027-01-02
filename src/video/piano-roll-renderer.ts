@@ -9,16 +9,24 @@ import {
   Texture,
   WebWorkerAdapter,
 } from "pixi.js";
-import type { TrackStyle } from "../project-settings/compute-track-styles";
+import { computeTrackStyles } from "../project-settings/compute-track-styles";
+import { isPitchInRange } from "../project-settings/note-ranges";
+import type {
+  PitchLimits,
+  PitchRange,
+  ProjectSettings,
+} from "../project-settings/project-settings";
 import { computeVisibleNoteRectangles, type NoteTimeline } from "./piano-roll-layout";
 import type { VideoTheme } from "./video-theme";
 
-/** The style of a track, ready to draw, so frames don't parse color text. */
+/** How a track is drawn. The color is ready to use, so frames don't parse its text. */
 interface TrackAppearance {
   tint: number;
   /** From 0 to 1. */
   alpha: number;
   isHidden: boolean;
+  /** Its notes outside are not drawn. */
+  validRange: PitchLimits;
 }
 
 /** Everything a frame needs besides the time. Prepared again when a setting changes. */
@@ -26,6 +34,7 @@ export interface PianoRollScene {
   timeline: NoteTimeline;
   /** One per track of the work, in the same order. */
   trackAppearances: TrackAppearance[];
+  keyboardRange: PitchRange;
 }
 
 export interface PianoRollRenderer {
@@ -37,15 +46,19 @@ export interface PianoRollRenderer {
 
 export function createPianoRollScene(
   timeline: NoteTimeline,
-  trackStyles: readonly TrackStyle[],
+  settings: ProjectSettings,
 ): PianoRollScene {
   return {
     timeline,
-    trackAppearances: trackStyles.map(({ color, opacityPercentage, isHidden }) => ({
-      tint: new Color(color).toNumber(),
-      alpha: opacityPercentage / 100,
-      isHidden,
-    })),
+    trackAppearances: computeTrackStyles(settings).map(
+      ({ color, opacityPercentage, isHidden }, trackIndex) => ({
+        tint: new Color(color).toNumber(),
+        alpha: opacityPercentage / 100,
+        isHidden,
+        validRange: settings.tracks[trackIndex].validRange,
+      }),
+    ),
+    keyboardRange: settings.keyboardRange,
   };
 }
 
@@ -88,7 +101,11 @@ export async function createPianoRollRenderer(
         scene.timeline,
         timeSeconds,
         theme,
-        (trackIndex) => scene.trackAppearances[trackIndex].isHidden,
+        scene.keyboardRange,
+        ({ trackIndex, pitch }) => {
+          const { isHidden, validRange } = scene.trackAppearances[trackIndex];
+          return !isHidden && isPitchInRange(pitch, validRange);
+        },
       );
       for (const [spriteIndex, rectangle] of rectangles.entries()) {
         const noteSprite = getNoteSprite(spriteIndex);
